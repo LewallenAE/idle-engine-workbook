@@ -1,0 +1,2378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Go & pgx/v5 Journal & Practice Workbook</title>
+  <style>
+    :root {
+      --bg-base: #0d1117;
+      --bg-surface: #161b22;
+      --bg-elevated: #1c2128;
+      --bg-code: #090c10;
+      --border: #30363d;
+      --border-strong: #484f58;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --text-muted: #6e7681;
+
+      --emerald: #10b981;
+      --emerald-bg: rgba(16, 185, 129, 0.12);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.12);
+      --indigo: #6366f1;
+      --indigo-bg: rgba(99, 102, 241, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.12);
+
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --sidebar-w: 295px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell { display: flex; min-height: 100vh; width: 100%; }
+
+    /* Sidebar */
+    .sidebar {
+      width: var(--sidebar-w);
+      min-width: var(--sidebar-w);
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      z-index: 40;
+      transition: transform 0.2s ease;
+    }
+    .sidebar-header {
+      padding: 16px 14px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-row { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 34px; height: 34px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--emerald), var(--indigo));
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-weight: 800; font-size: 13px; color: #fff;
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand-sub { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); margin-top: 2px; }
+
+    .progress-card {
+      margin-top: 12px; background: var(--bg-base); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 9px 10px;
+    }
+    .progress-meta {
+      display: flex; justify-content: space-between; font-size: 10.5px;
+      color: var(--text-secondary); margin-bottom: 5px; font-family: var(--font-mono);
+    }
+    .progress-track { width: 100%; height: 6px; background: var(--bg-elevated); border-radius: 999px; overflow: hidden; }
+    .progress-fill {
+      height: 100%; background: linear-gradient(90deg, var(--emerald), #34d399);
+      border-radius: 999px; transition: width 0.25s ease; width: 0%;
+    }
+
+    .sidebar-nav { flex: 1; overflow-y: auto; padding: 10px 8px; }
+    .unit-group { margin-bottom: 8px; }
+    .unit-toggle {
+      width: 100%; text-align: left; background: transparent; border: none;
+      color: var(--text-secondary); padding: 6px 8px; font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; border-radius: var(--radius-sm);
+    }
+    .unit-toggle:hover { background: var(--bg-elevated); color: var(--text-primary); }
+    .unit-lessons { padding-left: 4px; margin-top: 2px; }
+    .unit-group.collapsed .unit-lessons { display: none; }
+
+    .lesson-btn {
+      width: 100%; text-align: left; background: transparent; border: 1px solid transparent;
+      border-radius: var(--radius-sm); padding: 7px 9px; margin-bottom: 3px;
+      color: var(--text-secondary); cursor: pointer; display: flex; align-items: flex-start; gap: 8px;
+      transition: all 0.15s;
+    }
+    .lesson-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
+    .lesson-btn.active { background: var(--bg-elevated); border-color: var(--border-strong); color: var(--text-primary); }
+    .lesson-check {
+      width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--border-strong);
+      display: inline-flex; align-items: center; justify-content: center; font-size: 10px;
+      margin-top: 2px; flex-shrink: 0; color: transparent;
+    }
+    .lesson-btn.done .lesson-check {
+      background: var(--emerald); border-color: var(--emerald); color: #052e16; font-weight: 800;
+    }
+    .lesson-meta { min-width: 0; flex: 1; }
+    .lesson-num { font-family: var(--font-mono); font-size: 10px; font-weight: 700; color: var(--emerald); }
+    .lesson-name { font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border); padding: 10px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .footer-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .sb-btn {
+      background: var(--bg-base); border: 1px solid var(--border); color: var(--text-secondary);
+      border-radius: var(--radius-sm); padding: 6px 8px; font-size: 11px; font-family: var(--font-mono);
+      cursor: pointer; transition: all 0.15s; text-align: center;
+    }
+    .sb-btn:hover { border-color: var(--border-strong); color: var(--text-primary); background: var(--bg-elevated); }
+    .sb-btn.danger:hover { border-color: var(--red); color: #fca5a5; background: var(--red-bg); }
+
+    /* Mobile Header */
+    .mobile-bar {
+      display: none; align-items: center; justify-content: space-between;
+      padding: 10px 14px; background: var(--bg-surface); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 30;
+    }
+    .menu-toggle {
+      background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-primary);
+      border-radius: var(--radius-sm); padding: 6px 10px; font-size: 12px; cursor: pointer;
+    }
+    .sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 35; }
+
+    /* Main Workspace */
+    .main-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .main-content { max-width: 1020px; width: 100%; margin: 0 auto; padding: 22px 26px 72px; }
+
+    /* Lesson Header */
+    .lesson-header {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px 20px; margin-bottom: 16px;
+    }
+    .lh-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .badge {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 3px 9px;
+      border-radius: 999px; border: 1px solid var(--border-strong); background: var(--bg-elevated); color: var(--text-secondary);
+    }
+    .badge.emerald { background: var(--emerald-bg); border-color: rgba(16,185,129,0.4); color: #34d399; }
+    .badge.amber { background: var(--amber-bg); border-color: rgba(245,158,11,0.4); color: #fbbf24; }
+    .badge.indigo { background: var(--indigo-bg); border-color: rgba(99,102,241,0.45); color: #a5b4fc; }
+    .badge.red { background: var(--red-bg); border-color: rgba(239,68,68,0.45); color: #fca5a5; }
+
+    .lh-title { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }
+    .lh-target { color: var(--text-secondary); font-size: 13.5px; }
+
+    .nav-arrows { display: flex; gap: 6px; }
+    .btn {
+      background: var(--bg-elevated); border: 1px solid var(--border-strong); color: var(--text-primary);
+      border-radius: var(--radius-sm); padding: 7px 13px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--text-secondary); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn.emerald { background: var(--emerald); border-color: #34d399; color: #052e16; font-weight: 700; }
+    .btn.emerald:hover:not(:disabled) { background: #34d399; }
+    .btn.amber { background: var(--amber); border-color: #fbbf24; color: #451a03; font-weight: 700; }
+    .btn.amber:hover:not(:disabled) { background: #fbbf24; }
+    .btn.indigo { background: var(--indigo); border-color: #818cf8; color: #fff; font-weight: 700; }
+    .btn.indigo:hover:not(:disabled) { background: #818cf8; }
+
+    /* 3 Page Tabs */
+    .page-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+    .page-tab {
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 11px 14px; text-align: left; cursor: pointer; color: var(--text-secondary); transition: all 0.15s;
+    }
+    .page-tab:hover { border-color: var(--border-strong); color: var(--text-primary); }
+    .pt-kicker { font-family: var(--font-mono); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; display: block; margin-bottom: 2px; }
+    .pt-label { font-size: 13px; font-weight: 700; display: block; }
+    .page-tab.active[data-page="0"] { border-color: var(--emerald); background: var(--emerald-bg); color: var(--text-primary); }
+    .page-tab.active[data-page="0"] .pt-kicker { color: #34d399; }
+    .page-tab.active[data-page="1"] { border-color: var(--amber); background: var(--amber-bg); color: var(--text-primary); }
+    .page-tab.active[data-page="1"] .pt-kicker { color: #fbbf24; }
+    .page-tab.active[data-page="2"] { border-color: var(--indigo); background: var(--indigo-bg); color: var(--text-primary); }
+    .page-tab.active[data-page="2"] .pt-kicker { color: #a5b4fc; }
+
+    /* Cards & Sections */
+    .card {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px 20px; margin-bottom: 14px;
+    }
+    .card.emerald-left { border-left: 3px solid var(--emerald); }
+    .card.amber-left { border-left: 3px solid var(--amber); }
+    .card.indigo-left { border-left: 3px solid var(--indigo); }
+
+    .card-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .card p { color: var(--text-secondary); margin-bottom: 10px; }
+    .card p:last-child { margin-bottom: 0; }
+
+    /* Step It Out Annotated Blocks */
+    .step-block {
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 14px 16px; margin-bottom: 12px;
+    }
+    .step-heading { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; font-size: 14px; font-weight: 700; }
+    .step-num {
+      width: 22px; height: 22px; border-radius: 50%; background: var(--emerald-bg);
+      border: 1px solid rgba(16,185,129,0.5); color: #34d399; font-family: var(--font-mono);
+      font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .why-box {
+      margin-top: 10px; padding: 10px 12px; background: var(--bg-base);
+      border-left: 3px solid var(--emerald); border-radius: 4px; font-size: 13px; color: var(--text-secondary);
+    }
+    .why-box strong { color: #34d399; font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 3px; }
+
+    /* Code Blocks */
+    code {
+      font-family: var(--font-mono); font-size: 12px; background: var(--bg-code);
+      border: 1px solid var(--border); padding: 1px 5px; border-radius: 4px; color: #7ee787;
+    }
+    .code-wrap {
+      background: var(--bg-code); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); overflow: hidden; margin: 8px 0;
+    }
+    .code-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 12px; background: #10151c; border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);
+    }
+    .copy-btn {
+      background: var(--bg-elevated); border: 1px solid var(--border-strong); color: var(--text-secondary);
+      border-radius: 4px; padding: 2px 8px; font-family: var(--font-mono); font-size: 11px; cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--emerald); color: var(--text-primary); }
+    pre {
+      margin: 0; padding: 12px 14px; overflow-x: auto; font-family: var(--font-mono);
+      font-size: 12.3px; line-height: 1.65; color: #e6edf3; tab-size: 4;
+    }
+    pre code { background: transparent; border: none; padding: 0; color: inherit; font-size: inherit; }
+
+    /* Inline Fill-in-the-Blank Inputs */
+    .blank-input {
+      font-family: var(--font-mono); font-size: 12.2px; color: #fbbf24;
+      background: #161b22; border: 1.5px solid #484f58; border-radius: 4px;
+      padding: 1px 6px; margin: 0 2px; outline: none; min-width: 72px;
+      transition: all 0.15s; vertical-align: baseline;
+    }
+    .blank-input:focus { border-color: var(--amber); background: #1c2128; }
+    .blank-input.correct { border-color: var(--emerald); background: rgba(16,185,129,0.16); color: #6ee7b7; }
+    .blank-input.wrong { border-color: var(--red); background: rgba(239,68,68,0.16); color: #fca5a5; }
+
+    .blank-prompt { font-size: 12.5px; color: var(--text-secondary); margin-top: 6px; }
+    .hint-tag {
+      display: inline-block; margin-top: 5px; margin-right: 6px; font-family: var(--font-mono);
+      font-size: 11px; padding: 2px 8px; border-radius: 4px;
+      background: var(--amber-bg); border: 1px solid rgba(245,158,11,0.35); color: #fde68a;
+    }
+    .hint-tag.err { background: var(--red-bg); border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+
+    /* Controls & Forms */
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+    .textarea, .text-input {
+      width: 100%; background: var(--bg-code); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 10px 12px; color: var(--text-primary);
+      font-family: var(--font-mono); font-size: 12.2px; outline: none;
+    }
+    .textarea:focus, .text-input:focus { border-color: var(--indigo); }
+    .textarea { min-height: 110px; resize: vertical; line-height: 1.5; }
+    .textarea.sm { min-height: 76px; }
+
+    /* Collapsible Details */
+    details.collapsible {
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 10px 14px; margin-top: 10px;
+    }
+    details.collapsible summary {
+      cursor: pointer; font-weight: 700; font-size: 13px; color: var(--text-primary); user-select: none;
+    }
+
+    /* Drills & Quiz */
+    .drill-item {
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 14px; margin-bottom: 10px;
+    }
+    .drill-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .check-label { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11.5px; cursor: pointer; color: var(--text-secondary); }
+    .check-label input { accent-color: var(--emerald); cursor: pointer; }
+
+    .quiz-q {
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 14px; margin-bottom: 12px;
+    }
+    .quiz-opt {
+      display: flex; align-items: flex-start; gap: 9px; padding: 8px 10px; margin-top: 6px;
+      background: var(--bg-base); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer;
+    }
+    .quiz-opt:hover { border-color: var(--border-strong); }
+    .quiz-opt.correct-opt { border-color: var(--emerald); background: var(--emerald-bg); }
+    .quiz-opt.wrong-opt { border-color: var(--red); background: var(--red-bg); }
+    .quiz-opt input { margin-top: 3px; accent-color: var(--indigo); }
+    .quiz-exp {
+      margin-top: 10px; padding: 9px 12px; border-radius: var(--radius-sm); font-size: 12.5px;
+      background: var(--bg-base); border-left: 3px solid var(--indigo); color: var(--text-secondary);
+    }
+
+    /* Precheck & AI Review */
+    .precheck-bar {
+      display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0; padding: 9px 11px;
+      background: var(--bg-base); border: 1px solid var(--border); border-radius: var(--radius-sm);
+      font-family: var(--font-mono); font-size: 11px;
+    }
+    .pc-pill { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-muted); }
+    .pc-pill.ok { background: var(--emerald-bg); border-color: rgba(16,185,129,0.4); color: #34d399; }
+    .pc-pill.warn { background: var(--amber-bg); border-color: rgba(245,158,11,0.4); color: #fbbf24; }
+    .pc-pill.err { background: var(--red-bg); border-color: rgba(239,68,68,0.45); color: #fca5a5; }
+
+    .review-card {
+      margin-top: 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+      background: var(--bg-base); overflow: hidden;
+    }
+    .review-card.approved { border-color: var(--emerald); }
+    .review-card.changes { border-color: var(--amber); }
+    .review-head {
+      padding: 10px 14px; font-family: var(--font-mono); font-size: 12px; font-weight: 800;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .review-card.approved .review-head { background: var(--emerald-bg); color: #34d399; }
+    .review-card.changes .review-head { background: var(--amber-bg); color: #fbbf24; }
+    .review-body { padding: 14px; font-size: 13px; }
+    .review-list { list-style: none; margin: 8px 0; display: flex; flex-direction: column; gap: 5px; }
+    .review-list li { padding: 6px 9px; border-radius: 4px; font-size: 12.5px; }
+    .review-list.pass li { background: rgba(16,185,129,0.08); color: #a7f3d0; }
+    .review-list.fix li { background: rgba(245,158,11,0.08); color: #fde68a; }
+
+    /* Mentor Chat */
+    .mentor-box {
+      margin-top: 14px; padding: 14px; background: var(--bg-elevated);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+    }
+    .chat-log {
+      max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+      padding: 10px; background: var(--bg-code); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); margin: 8px 0;
+    }
+    .chat-msg { padding: 8px 11px; border-radius: 6px; font-size: 12.5px; white-space: pre-wrap; max-width: 92%; }
+    .chat-msg.user { align-self: flex-end; background: var(--indigo-bg); border: 1px solid rgba(99,102,241,0.35); color: var(--text-primary); }
+    .chat-msg.mentor { align-self: flex-start; background: var(--bg-surface); border: 1px solid var(--border); color: var(--text-secondary); }
+
+    .spinner {
+      width: 13px; height: 13px; border: 2px solid rgba(255,255,255,0.25);
+      border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .page-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border);
+    }
+
+    /* Toast & Modal */
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: var(--bg-elevated);
+      border: 1px solid var(--emerald); color: #34d399; padding: 9px 14px;
+      border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 12px;
+      opacity: 0; transform: translateY(10px); pointer-events: none; transition: all 0.2s; z-index: 100;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.72);
+      z-index: 90; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: var(--bg-surface); border: 1px solid var(--border-strong);
+      border-radius: var(--radius); max-width: 420px; width: 100%; padding: 20px;
+    }
+    .modal-box h3 { font-size: 16px; margin-bottom: 8px; }
+    .modal-box p { font-size: 13px; color: var(--text-secondary); margin-bottom: 16px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .btn-danger {
+      background: var(--red); border: 1px solid #f87171; color: #fff;
+      padding: 7px 14px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+
+    @media (max-width: 900px) {
+      .mobile-bar { display: flex; }
+      .sidebar { position: fixed; left: 0; top: 0; transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-backdrop.open { display: block; }
+      .main-content { padding: 14px 12px 60px; }
+      .page-tabs { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-row">
+          <div class="brand-logo">GP</div>
+          <div>
+            <div class="brand-title">Go &amp; pgx/v5 Workbook</div>
+            <div class="brand-sub">HMH Journal &amp; Practice • idle-engine</div>
+          </div>
+        </div>
+        <div class="progress-card">
+          <div class="progress-meta">
+            <span>LESSONS COMPLETED</span>
+            <span id="progressText">0 / 12</span>
+          </div>
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <nav id="sidebarNav" class="sidebar-nav"></nav>
+
+      <div class="sidebar-footer">
+        <div class="footer-row">
+          <button class="sb-btn" onclick="exportBackup()">Export JSON</button>
+          <button class="sb-btn" onclick="document.getElementById('importFile').click()">Import JSON</button>
+        </div>
+        <button class="sb-btn danger" onclick="openResetModal()">Reset Current Lesson</button>
+        <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importBackup(event)" />
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="mobile-bar">
+        <button class="menu-toggle" onclick="toggleSidebar(true)">☰ Lessons</button>
+        <span style="font-family:var(--font-mono);font-size:12px;color:#34d399;font-weight:700;">Go &amp; pgx/v5 Workbook</span>
+        <span id="mobileProg" style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">0/12</span>
+      </header>
+      <main id="mainContent" class="main-content"></main>
+    </div>
+  </div>
+
+  <!-- Reset Current Lesson Modal -->
+  <div id="resetModal" class="modal-overlay">
+    <div class="modal-box">
+      <h3>Reset current lesson?</h3>
+      <p>This clears your filled blanks, drill scratchpads, quiz answers, pasted IDE code, and AI review for this lesson only.</p>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeResetModal()">Cancel</button>
+        <button class="btn-danger" onclick="confirmResetLesson()">Reset Lesson</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Saved</div>
+
+  <script>
+    // =========================================================================
+    // 1. COMPLETE 12-LESSON CURRICULUM (4 UNITS)
+    // =========================================================================
+    const UNITS = [
+      { id: "U1", title: "Unit 1: pgx/v5 Pool & Single-Row Queries", lessons: ["1.1", "1.2", "1.3"] },
+      { id: "U2", title: "Unit 2: Multi-Row Queries, Structs & Batching", lessons: ["2.1", "2.2", "2.3"] },
+      { id: "U3", title: "Unit 3: Transactions, Locking & Concurrency", lessons: ["3.1", "3.2", "3.3"] },
+      { id: "U4", title: "Unit 4: HTTP Handlers, -race Tests & SQL Proof", lessons: ["4.1", "4.2", "4.3"] }
+    ];
+
+    const LESSONS = [
+      // ===================== UNIT 1 =====================
+      {
+        id: "1.1", unit: "UNIT 1", title: "Pool Config, Context Timeouts & Ping",
+        target: "Configure a concurrent pgxpool.Pool with explicit limits, bound startup with a context timeout, and fail fast with Ping.",
+        learn: {
+          context: "A library cataloging service boots up in Kubernetes. It must parse DATABASE_URL, cap connections at 15 so it doesn't exhaust Postgres, and immediately verify the database is reachable before accepting traffic.",
+          steps: [
+            {
+              heading: "Parse the connection string into a pool config",
+              code: `cfg, err := pgxpool.ParseConfig(databaseURL)\nif err != nil {\n\treturn nil, fmt.Errorf("parse config: %w", err)\n}\ncfg.MaxConns = 15\ncfg.MinConns = 2\ncfg.MaxConnIdleTime = 5 * time.Minute`,
+              why: "pgxpool.ParseConfig lets you tune MaxConns and lifetimes before opening sockets. Without MaxConns, traffic spikes can exhaust Postgres max_connections."
+            },
+            {
+              heading: "Create the pool with NewWithConfig",
+              code: `pool, err := pgxpool.NewWithConfig(ctx, cfg)\nif err != nil {\n\treturn nil, fmt.Errorf("create pool: %w", err)\n}`,
+              why: "A single pgx.Conn is NOT safe for concurrent HTTP goroutines. pgxpool.Pool safely multiplexes queries across a bounded pool of connections."
+            },
+            {
+              heading: "Ping with a bounded timeout and close on failure",
+              code: `pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)\ndefer cancel()\nif err := pool.Ping(pingCtx); err != nil {\n\tpool.Close()\n\treturn nil, fmt.Errorf("ping db: %w", err)\n}\nreturn pool, nil`,
+              why: "pgxpool.NewWithConfig is lazy—it does NOT open a TCP socket on startup. Calling pool.Ping(pingCtx) forces a real handshake so you fail fast if Postgres is down."
+            }
+          ],
+          fullCode: `package db\n\nimport (\n\t"context"\n\t"fmt"\n\t"time"\n\t"github.com/jackc/pgx/v5/pgxpool"\n)\n\nfunc NewLibraryPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {\n\tcfg, err := pgxpool.ParseConfig(databaseURL)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf("parse config: %w", err)\n\t}\n\tcfg.MaxConns = 15\n\tcfg.MinConns = 2\n\tcfg.MaxConnIdleTime = 5 * time.Minute\n\n\tpool, err := pgxpool.NewWithConfig(ctx, cfg)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf("create pool: %w", err)\n\t}\n\n\tpingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)\n\tdefer cancel()\n\tif err := pool.Ping(pingCtx); err != nil {\n\t\tpool.Close()\n\t\treturn nil, fmt.Errorf("ping db: %w", err)\n\t}\n\treturn pool, nil\n}`
+        },
+        doCode: {
+          scenario: "Build internal/db/pool.go for idle-engine with MaxConns = 20, a 5-second startup ping timeout, and clean resource cleanup.",
+          steps: [
+            {
+              prompt: "Parse the DSN and cap max connections at 20.",
+              template: `cfg, err := {{0}}(databaseURL)\nif err != nil {\n\treturn nil, fmt.Errorf("parse db config: %w", err)\n}\ncfg.{{1}} = 20`,
+              blanks: [
+                { answers: ["pgxpool.ParseConfig"], hint: "Function on pgxpool that parses a connection string into *pgxpool.Config" },
+                { answers: ["MaxConns"], hint: "Struct field controlling maximum open connections" }
+              ]
+            },
+            {
+              prompt: "Initialize the pool using your parsed config.",
+              template: `pool, err := {{0}}(ctx, cfg)\nif err != nil {\n\treturn nil, err\n}`,
+              blanks: [
+                { answers: ["pgxpool.NewWithConfig"], hint: "Constructor that accepts (ctx, cfg)" }
+              ]
+            },
+            {
+              prompt: "Bound the startup Ping to 5 seconds, release the timer, and close the pool if Ping fails.",
+              template: `pingCtx, cancel := context.{{0}}(ctx, 5*time.Second)\n{{1}} cancel()\nif err := pool.{{2}}(pingCtx); err != nil {\n\tpool.{{3}}()\n\treturn nil, err\n}`,
+              blanks: [
+                { answers: ["WithTimeout"], hint: "context helper for a duration deadline" },
+                { answers: ["defer"], hint: "Go keyword to run cancel() when the function exits" },
+                { answers: ["Ping"], hint: "Method that verifies live DB connectivity" },
+                { answers: ["Close"], hint: "Method to release pool resources on failure" }
+              ]
+            }
+          ]
+        },
+        practice: {
+          drills: [
+            { q: "Write a 3-line snippet setting MaxConnLifetime to 30 minutes and HealthCheckPeriod to 1 minute on cfg.", sol: `cfg.MaxConnLifetime = 30 * time.Minute\ncfg.HealthCheckPeriod = time.Minute` },
+            { q: "In main(), write the exact order of NewPool, error check, and defer pool.Close().", sol: `pool, err := db.NewPool(ctx, dbURL)\nif err != nil {\n\tlog.Fatal(err)\n}\ndefer pool.Close()` },
+            { q: "Read DATABASE_URL from os.Getenv with a local Postgres 17 fallback.", sol: `dbURL := os.Getenv("DATABASE_URL")\nif dbURL == "" {\n\tdbURL = "postgres://postgres:postgres@localhost:5432/idle_engine?sslmode=disable"\n}` }
+          ],
+          openEnded: {
+            q: "Without running the code, explain why calling defer pool.Close() BEFORE checking if err != nil can crash your program, and why omitting pool.Ping(ctx) hides outages.",
+            model: "If NewPool returns (nil, err), calling defer pool.Close() before the err check causes a nil-pointer dereference panic on exit. Omitting pool.Ping(ctx) hides outages because pgxpool initializes connections lazily, so the app boots healthy and only fails when the first user request hits the DB."
+          },
+          ide: {
+            file: "internal/db/pool.go & cmd/api/main.go",
+            task: "Create docker-compose.yml (postgres:17), internal/db/pool.go with NewPool, and cmd/api/main.go that connects, pings, and prints 'connected to postgres!'.",
+            cmd: "docker compose up -d && go run ./cmd/api",
+            criteria: ["Uses pgxpool.ParseConfig + NewWithConfig", "Sets MaxConns", "Uses context.WithTimeout + defer cancel()", "Calls pool.Ping(pingCtx) and closes pool on error"],
+            staticChecks: [
+              { label: "Uses pgxpool", regex: /pgxpool/ },
+              { label: "Calls Ping()", regex: /\.Ping\(/ },
+              { label: "Uses defer cancel()", regex: /defer\s+cancel\(\)/ }
+            ]
+          },
+          quiz: {
+            mc: {
+              q: "What happens if Postgres is stopped when pgxpool.NewWithConfig(ctx, cfg) is called without Ping?",
+              opts: [
+                "It immediately returns a connection refused error.",
+                "It returns nil error because pgxpool connects lazily, failing only on the first query.",
+                "It panics inside the pgx driver.",
+                "It blocks forever until Postgres starts."
+              ],
+              correct: 1,
+              exp: "pgxpool.NewWithConfig only validates the config and starts background pool management; you must call pool.Ping(ctx) to verify live connectivity at startup."
+            },
+            sata: {
+              q: "Select ALL true statements about pgxpool.Pool in Go:",
+              opts: [
+                "A single *pgxpool.Pool is safe for concurrent use across multiple HTTP handler goroutines.",
+                "You should call defer cancel() after context.WithTimeout to prevent timer leaks.",
+                "You should create a brand-new pgxpool.Pool inside every HTTP handler request.",
+                "Setting cfg.MaxConns helps protect Postgres from connection exhaustion."
+              ],
+              correct: [0, 1, 3],
+              exp: "Create ONE *pgxpool.Pool at startup and share it across handlers (never per-request). Always defer cancel() and bound MaxConns."
+            }
+          }
+        }
+      },
+
+      {
+        id: "1.2", unit: "UNIT 1", title: "Parameterized Reads & QueryRow",
+        target: "Fetch a single row safely with $1 placeholders, Scan into Go variables, and translate pgx.ErrNoRows into a domain sentinel error.",
+        learn: {
+          context: "An e-commerce billing API looks up an invoice by ID. It must prevent SQL injection and distinguish 'invoice not found' (404) from an actual database outage (500).",
+          steps: [
+            {
+              heading: "Define a domain sentinel error",
+              code: `var ErrNotFound = errors.New("invoice not found")`,
+              why: "Returning a domain error keeps pgx internals out of your HTTP layer so handlers can cleanly check errors.Is(err, store.ErrNotFound)."
+            },
+            {
+              heading: "Query with $1 placeholder and Scan",
+              code: `var inv Invoice\nerr := s.pool.QueryRow(ctx, \`\n\tSELECT id, customer_id, cents\n\tFROM invoices WHERE id = $1\n\`, id).Scan(&inv.ID, &inv.CustomerID, &inv.Cents)`,
+              why: "Postgres uses numbered placeholders ($1, $2), never fmt.Sprintf. Parameterization sends SQL and data separately, eliminating SQL injection."
+            },
+            {
+              heading: "Map pgx.ErrNoRows to ErrNotFound",
+              code: `if errors.Is(err, pgx.ErrNoRows) {\n\treturn Invoice{}, ErrNotFound\n}\nif err != nil {\n\treturn Invoice{}, fmt.Errorf("get invoice: %w", err)\n}\nreturn inv, nil`,
+              why: "Always use errors.Is (not ==) so wrapped errors are matched properly, and wrap unexpected errors with %w to preserve the error chain."
+            }
+          ],
+          fullCode: `func (s *InvoiceStore) GetByID(ctx context.Context, id int64) (Invoice, error) {\n\tvar inv Invoice\n\terr := s.pool.QueryRow(ctx, \`\n\t\tSELECT id, customer_id, cents\n\t\tFROM invoices WHERE id = $1\n\t\`, id).Scan(&inv.ID, &inv.CustomerID, &inv.Cents)\n\tif errors.Is(err, pgx.ErrNoRows) {\n\t\treturn Invoice{}, ErrNotFound\n\t}\n\tif err != nil {\n\t\treturn Invoice{}, fmt.Errorf("get invoice %d: %w", id, err)\n\t}\n\treturn inv, nil\n}`
+        },
+        doCode: {
+          scenario: "Implement GetByID on PlayerStore in idle-engine to load a player's silver_balance and last_resolved_at.",
+          steps: [
+            {
+              prompt: "Execute QueryRow with a $1 parameter and Scan into struct fields using pointers.",
+              template: `var p Player\nerr := s.pool.{{0}}(ctx, \`\n\tSELECT id, username, silver_balance, last_resolved_at\n\tFROM players WHERE id = {{1}}\n\`, id).{{2}}(&p.ID, &p.Username, &p.SilverBalance, &p.LastResolvedAt)`,
+              blanks: [
+                { answers: ["QueryRow"], hint: "pgxpool method for fetching at most one row" },
+                { answers: ["$1"], hint: "PostgreSQL positional parameter placeholder" },
+                { answers: ["Scan"], hint: "Method that copies column values into pointer destinations" }
+              ]
+            },
+            {
+              prompt: "Translate pgx.ErrNoRows into ErrNotFound and wrap other errors.",
+              template: `if errors.{{0}}(err, {{1}}) {\n\treturn Player{}, ErrNotFound\n}\nif err != nil {\n\treturn Player{}, fmt.Errorf("get player: {{2}}", err)\n}`,
+              blanks: [
+                { answers: ["Is"], hint: "Standard library function for checking sentinel errors" },
+                { answers: ["pgx.ErrNoRows"], hint: "pgx sentinel returned when QueryRow finds 0 rows" },
+                { answers: ["%w"], hint: "fmt.Errorf verb that wraps an error" }
+              ]
+            }
+          ]
+        },
+        practice: {
+          drills: [
+            { q: "Write a QueryRow call that fetches only silver_balance (int64) for username = $1.", sol: `var silver int64\nerr := pool.QueryRow(ctx, "SELECT silver_balance FROM players WHERE username = $1", name).Scan(&silver)` },
+            { q: "What happens if you pass p.ID instead of &p.ID to Scan?", sol: "Scan returns a runtime error because it requires a pointer to mutate the destination variable." },
+            { q: "Write an HTTP handler check that maps store.ErrNotFound to 404 and any other error to 500.", sol: `if errors.Is(err, store.ErrNotFound) {\n\thttp.Error(w, "not found", http.StatusNotFound)\n\treturn\n}\nhttp.Error(w, "internal error", http.StatusInternalServerError)` }
+          ],
+          openEnded: {
+            q: "Without running the code, explain why using fmt.Sprintf(\"SELECT * FROM players WHERE username='%s'\", u) is dangerous even if you validate length.",
+            model: "String interpolation lets an attacker inject SQL syntax (like ' OR '1'='1) that alters the query's AST. Using $1 placeholders sends the query plan and parameter values over the Postgres wire protocol separately, making SQL injection impossible."
+          },
+          ide: {
+            file: "migrations/001_init.sql & internal/store/player.go",
+            task: "Create the players table with CHECK (silver_balance >= 0) and implement PlayerStore.GetByID with ErrNotFound mapping.",
+            cmd: "docker compose exec -T db psql -U postgres -d idle_engine < migrations/001_init.sql && go test ./internal/store/...",
+            criteria: ["Uses $1 placeholder", "Scans with pointers", "Checks errors.Is(err, pgx.ErrNoRows)", "Wraps unexpected errors with %w"],
+            staticChecks: [
+              { label: "Uses QueryRow", regex: /QueryRow\(/ },
+              { label: "Checks pgx.ErrNoRows", regex: /pgx\.ErrNoRows/ },
+              { label: "Uses $1 placeholder", regex: /\$1/ }
+            ]
+          },
+          quiz: {
+            mc: {
+              q: "Which placeholder syntax does PostgreSQL / pgx/v5 use?",
+              opts: ["?", ":id", "$1, $2, $3", "%s"],
+              correct: 2,
+              exp: "PostgreSQL natively uses positional $1, $2, $3 placeholders."
+            },
+            sata: {
+              q: "Select ALL true statements about QueryRow().Scan():",
+              opts: [
+                "You must pass pointers (&x) to Scan so pgx can populate them.",
+                "If 0 rows match, Scan returns pgx.ErrNoRows.",
+                "You must manually call rows.Close() after QueryRow().Scan().",
+                "Passing ctx lets Postgres cancel the query if the HTTP client disconnects."
+              ],
+              correct: [0, 1, 3],
+              exp: "QueryRow().Scan() automatically closes its internal row cursor. Always pass pointers and propagate ctx."
+            }
+          }
+        }
+      },
+
+      {
+        id: "1.3", unit: "UNIT 1", title: "Writes with Exec, CommandTag & RETURNING",
+        target: "Execute INSERT/UPDATE/DELETE statements, verify affected rows with tag.RowsAffected(), and return generated IDs in a single round-trip via RETURNING.",
+        learn: {
+          context: "A task tracker API inserts a new task and needs its database-generated ID immediately, and also deletes tasks while returning 404 if the ID didn't exist.",
+          steps: [
+            {
+              heading: "Insert and fetch generated columns in 1 round-trip",
+              code: `var id int64\nerr := pool.QueryRow(ctx, \`\n\tINSERT INTO tasks (title) VALUES ($1)\n\tRETURNING id\n\`, title).Scan(&id)`,
+              why: "PostgreSQL's RETURNING clause avoids a second SELECT query and works atomically with BIGSERIAL / DEFAULT values."
+            },
+            {
+              heading: "Use Exec and inspect CommandTag for UPDATE/DELETE",
+              code: `tag, err := pool.Exec(ctx, \`DELETE FROM tasks WHERE id = $1\`, id)\nif err != nil {\n\treturn fmt.Errorf("delete task: %w", err)\n}\nif tag.RowsAffected() == 0 {\n\treturn ErrNotFound\n}`,
+              why: "A DELETE or UPDATE matching 0 rows is NOT an error in SQL—err is nil! Checking tag.RowsAffected() == 0 is how you detect a missing row."
+            }
+          ],
+          fullCode: `func (s *TaskStore) Delete(ctx context.Context, id int64) error {\n\ttag, err := s.pool.Exec(ctx, \`DELETE FROM tasks WHERE id = $1\`, id)\n\tif err != nil {\n\t\treturn fmt.Errorf("delete task: %w", err)\n\t}\n\tif tag.RowsAffected() == 0 {\n\t\treturn ErrNotFound\n\t}\n\treturn nil\n}`
+        },
+        doCode: {
+          scenario: "Implement Create (with RETURNING) and Rename (checking RowsAffected) on idle-engine's PlayerStore.",
+          steps: [
+            {
+              prompt: "Insert a player and return id and created_at in one round-trip.",
+              template: `err := s.pool.{{0}}(ctx, \`\n\tINSERT INTO players (username) VALUES ($1)\n\t{{1}} id, created_at\n\`, username).Scan(&p.ID, &p.CreatedAt)`,
+              blanks: [
+                { answers: ["QueryRow"], hint: "Use QueryRow when an INSERT uses RETURNING" },
+                { answers: ["RETURNING"], hint: "SQL clause that outputs inserted/updated columns" }
+              ]
+            },
+            {
+              prompt: "Update a player's username and return ErrNotFound if 0 rows changed.",
+              template: `tag, err := s.pool.{{0}}(ctx, \`\n\tUPDATE players SET username = $1 WHERE id = $2\n\`, newName, id)\nif err != nil {\n\treturn err\n}\nif tag.{{1}}() == 0 {\n\treturn {{2}}\n}`,
+              blanks: [
+                { answers: ["Exec"], hint: "pgx method for writes that don't return rows" },
+                { answers: ["RowsAffected"], hint: "CommandTag method returning count of modified rows" },
+                { answers: ["ErrNotFound"], hint: "Domain sentinel error for missing player" }
+              ]
+            }
+          ]
+        },
+        practice: {
+          drills: [
+            { q: "Write an UPDATE ... RETURNING silver_balance query that adds $1 silver to player $2.", sol: `var bal int64\nerr := pool.QueryRow(ctx, "UPDATE players SET silver_balance = silver_balance + $1 WHERE id = $2 RETURNING silver_balance", delta, id).Scan(&bal)` },
+            { q: "How do you detect a PostgreSQL unique violation (code 23505) using pgconn.PgError?", sol: `var pgErr *pgconn.PgError\nif errors.As(err, &pgErr) && pgErr.Code == "23505" {\n\treturn ErrDuplicateUsername\n}` },
+            { q: "Why should you use QueryRow instead of Exec when your SQL has a RETURNING clause?", sol: "Exec discards returned rows and only returns a CommandTag; QueryRow lets you Scan the RETURNING columns." }
+          ],
+          openEnded: {
+            q: "Without running the code, explain what happens if you run pool.Exec(ctx, \"DELETE FROM players WHERE id = $1\", 999999) when player 999999 does not exist.",
+            model: "Postgres executes the DELETE cleanly, modifies 0 rows, and returns err == nil. If you don't inspect tag.RowsAffected() == 0, your API will falsely report 200/204 instead of 404 Not Found."
+          },
+          ide: {
+            file: "internal/store/player.go",
+            task: "Add Create(ctx, username) using INSERT ... RETURNING and Delete(ctx, id) using Exec + tag.RowsAffected().",
+            cmd: "go test -v ./internal/store/...",
+            criteria: ["Create uses QueryRow + RETURNING", "Delete uses Exec + tag.RowsAffected() == 0", "Maps 23505 unique violation cleanly (bonus)"],
+            staticChecks: [
+              { label: "Uses RETURNING", regex: /RETURNING/i },
+              { label: "Checks RowsAffected()", regex: /RowsAffected\(\)/ }
+            ]
+          },
+          quiz: {
+            mc: {
+              q: "When pool.Exec updates 0 matching rows, what is err?",
+              opts: ["pgx.ErrNoRows", "nil", "sql.ErrNoRows", "io.EOF"],
+              correct: 1,
+              exp: "Updating or deleting 0 rows is valid SQL, so err is nil. Inspect tag.RowsAffected() == 0 instead."
+            },
+            sata: {
+              q: "Select ALL true statements about INSERT ... RETURNING and Exec:",
+              opts: [
+                "RETURNING fetches server-generated columns (like BIGSERIAL id) in one DB round-trip.",
+                "Exec returns a pgconn.CommandTag and an error.",
+                "errors.As(err, &pgErr) lets you inspect PostgreSQL SQLSTATE codes like 23505.",
+                "Exec automatically returns pgx.ErrNoRows if 0 rows are affected."
+              ],
+              correct: [0, 1, 2],
+              exp: "Exec never returns pgx.ErrNoRows; you check tag.RowsAffected()."
+            }
+          }
+        }
+      },
+
+      // ===================== UNIT 2 =====================
+      {
+        id: "2.1", unit: "UNIT 2", title: "Iterating Query Rows Safely",
+        target: "Master the mandatory 3-step pgx.Rows lifecycle: defer rows.Close(), rows.Next() + Scan, and checking rows.Err() after the loop.",
+        learn: {
+          context: "A reporting service lists the top 20 active accounts. If it leaks a connection on early return or ignores a mid-stream network drop, the service will silently return partial data or deadlock the pool.",
+          steps: [
+            {
+              heading: "Execute Query and immediately defer rows.Close()",
+              code: `rows, err := s.pool.Query(ctx, \`SELECT id, email FROM accounts LIMIT $1\`, limit)\nif err != nil {\n\treturn nil, fmt.Errorf("query accounts: %w", err)\n}\ndefer rows.Close()`,
+              why: "A pgx.Rows holds a checked-out connection from pgxpool until exhausted or closed. defer rows.Close() guarantees the connection returns to the pool even on an early Scan error."
+            },
+            {
+              heading: "Loop with rows.Next() and Scan each row",
+              code: `accounts := make([]Account, 0, limit)\nfor rows.Next() {\n\tvar a Account\n\tif err := rows.Scan(&a.ID, &a.Email); err != nil {\n\t\treturn nil, fmt.Errorf("scan account: %w", err)\n\t}\n\taccounts = append(accounts, a)\n}`,
+              why: "Pre-allocating make([]Account, 0, limit) avoids repeated slice reallocations as you append rows."
+            },
+            {
+              heading: "Always check rows.Err() after the loop",
+              code: `if err := rows.Err(); err != nil {\n\treturn nil, fmt.Errorf("iterate accounts: %w", err)\n}\nreturn accounts, nil`,
+              why: "rows.Next() returns false both at normal EOF AND when a network error or context cancellation aborts the stream mid-way. Without rows.Err(), you'd silently return truncated results!"
+            }
+          ],
+          fullCode: `func (s *AccountStore) List(ctx context.Context, limit int) ([]Account, error) {\n\trows, err := s.pool.Query(ctx, \`SELECT id, email FROM accounts LIMIT $1\`, limit)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf("query accounts: %w", err)\n\t}\n\tdefer rows.Close()\n\n\taccounts := make([]Account, 0, limit)\n\tfor rows.Next() {\n\t\tvar a Account\n\t\tif err := rows.Scan(&a.ID, &a.Email); err != nil {\n\t\t\treturn nil, fmt.Errorf("scan account: %w", err)\n\t\t}\n\t\taccounts = append(accounts, a)\n\t}\n\tif err := rows.Err(); err != nil {\n\t\treturn nil, fmt.Errorf("rows err: %w", err)\n\t}\n\treturn accounts, nil\n}`
+        },
+        doCode: {
+          scenario: "Fetch the top N players for idle-engine's seasonal leaderboard using the 3-step rows loop.",
+          steps: [
+            {
+              prompt: "Run Query and schedule cleanup right after checking err.",
+              template: `rows, err := s.pool.{{0}}(ctx, \`\n\tSELECT id, username, silver_balance FROM players\n\tORDER BY silver_balance DESC, id ASC LIMIT $1\n\`, limit)\nif err != nil {\n\treturn nil, err\n}\n{{1}} rows.{{2}}()`,
+              blanks: [
+                { answers: ["Query"], hint: "pgxpool method for multi-row SELECTs" },
+                { answers: ["defer"], hint: "Schedule cleanup on function exit" },
+                { answers: ["Close"], hint: "Releases the pooled connection" }
+              ]
+            },
+            {
+              prompt: "Iterate rows, scan into p, and check post-loop stream errors.",
+              template: `var out []Player\nfor rows.{{0}}() {\n\tvar p Player\n\tif err := rows.{{1}}(&p.ID, &p.Username, &p.SilverBalance); err != nil {\n\t\treturn nil, err\n\t}\n\tout = append(out, p)\n}\nif err := rows.{{2}}(); err != nil {\n\treturn nil, err\n}`,
+              blanks: [
+                { answers: ["Next"], hint: "Advances cursor to the next row" },
+                { answers: ["Scan"], hint: "Reads columns into Go variables" },
+                { answers: ["Err"], hint: "Checks for errors that stopped iteration early" }
+              ]
+            }
+          ]
+        },
+        practice: {
+          drills: [
+            { q: "Pre-allocate a slice of []Player with length 0 and capacity 50.", sol: `players := make([]Player, 0, 50)` },
+            { q: "Why is rows.Close() safe to call even after rows.Next() finishes normally?", sol: "rows.Close() is idempotent in pgx; calling it on an already-closed cursor is a safe no-op." },
+            { q: "Spot the bug: rows, err := pool.Query(...); defer rows.Close(); if err != nil { return err }", sol: "If err != nil, rows may be nil; defer rows.Close() must come AFTER the err != nil check." }
+          ],
+          openEnded: {
+            q: "Without running the code, explain what happens under heavy load if a handler forgets defer rows.Close() and hits a Scan error on row 3 of 500.",
+            model: "The function returns early without exhausting or closing rows, so the underlying Postgres connection stays checked out from pgxpool. After MaxConns (e.g., 15) such errors, every new request hangs waiting for a connection until the entire API deadlocks."
+          },
+          ide: {
+            file: "internal/store/leaderboard.go",
+            task: "Implement TopPlayers(ctx, limit) using pool.Query, defer rows.Close(), rows.Next(), and rows.Err().",
+            cmd: "go test -v ./internal/store/...",
+            criteria: ["defer rows.Close() placed after err check", "Pre-allocates slice", "Checks rows.Err() after loop"],
+            staticChecks: [
+              { label: "Calls defer rows.Close()", regex: /defer\s+rows\.Close\(\)/ },
+              { label: "Checks rows.Err()", regex: /rows\.Err\(\)/ }
+            ]
+          },
+          quiz: {
+            mc: {
+              q: "Why MUST you check rows.Err() after the for rows.Next() loop exits?",
+              opts: [
+                "To close the database connection.",
+                "Because rows.Next() returns false on mid-stream network/context errors, not just EOF.",
+                "Because pgx panics if you don't.",
+                "To commit the transaction."
+              ],
+              correct: 1,
+              exp: "Without rows.Err(), a mid-stream disconnect looks identical to normal end-of-results and silently returns partial data."
+            },
+            sata: {
+              q: "Select ALL bugs in multi-row pgx code:",
+              opts: [
+                "Calling defer rows.Close() before checking if err != nil.",
+                "Forgetting defer rows.Close() when returning early on Scan errors.",
+                "Calling rows.Err() after the for rows.Next() loop.",
+                "Ignoring the error returned by rows.Scan()."
+              ],
+              correct: [0, 1, 3],
+              exp: "Calling rows.Err() after the loop is a best practice, not a bug. The other three are classic production bugs."
+            }
+          }
+        }
+      },
+
+      {
+        id: "2.2", unit: "UNIT 2", title: "Struct Scanning with pgx.CollectRows & RowToStructByName",
+        target: "Eliminate manual Scan boilerplate using pgx/v5 generics: pgx.CollectRows, pgx.CollectOneRow, and pgx.RowToStructByName.",
+        learn: {
+          context: "A catalog API has structs with 10+ columns. Maintaining manual rows.Scan(&a, &b, &c...) is error-prone when columns are reordered. pgx/v5 generics map SQL columns directly to struct fields by name.",
+          steps: [
+            {
+              heading: "Tag struct fields with db:\"column_name\"",
+              code: `type Book struct {\n\tID     int64  \`db:"id"\`\n\tTitle  string \`db:"title"\`\n\tInStock bool  \`db:"in_stock"\`\n}`,
+              why: "RowToStructByName matches SQL column names to db struct tags (falling back to snake_case field names), so reordering SELECT columns never breaks scanning."
+            },
+            {
+              heading: "Collect all rows in one generic call",
+              code: `rows, err := s.pool.Query(ctx, \`SELECT id, title, in_stock FROM books LIMIT $1\`, limit)\nif err != nil {\n\treturn nil, err\n}\nreturn pgx.CollectRows(rows, pgx.RowToStructByName[Book])`,
+              why: "pgx.CollectRows automatically iterates rows.Next(), scans each row, closes rows, and checks rows.Err() for you!"
+            },
+            {
+              heading: "Collect a single struct with CollectOneRow",
+              code: `rows, _ := s.pool.Query(ctx, \`SELECT id, title, in_stock FROM books WHERE id = $1\`, id)\nbook, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Book])\nif errors.Is(err, pgx.ErrNoRows) { return Book{}, ErrNotFound }`,
+              why: "CollectOneRow gives you struct-by-name mapping for single-row lookups and still returns pgx.ErrNoRows when 0 rows match."
+            }
+          ],
+          fullCode: `type Book struct {\n\tID      int64  \`db:"id"\`\n\tTitle   string \`db:"title"\`\n\tInStock bool   \`db:"in_stock"\`\n}\n\nfunc (s *BookStore) List(ctx context.Context, limit int) ([]Book, error) {\n\trows, err := s.pool.Query(ctx, \`SELECT id, title, in_stock FROM books LIMIT $1\`, limit)\n\tif err != nil {\n\t\treturn nil, fmt.Errorf("query books: %w", err)\n\t}\n\treturn pgx.CollectRows(rows, pgx.RowToStructByName[Book])\n}`
+        },
+        doCode: {
+          scenario: "Refactor idle-engine's leaderboard query to use db tags and pgx.CollectRows.",
+          steps: [
+            {
+              prompt: "Add db struct tags matching the players table columns.",
+              template: `type LeaderboardRow struct {\n\tID            int64  \`{{0}}\`\n\tUsername      string \`db:"username"\`\n\tSilverBalance int64  \`{{1}}\`\n}`,
+              blanks: [
+                { answers: ['db:"id"'], hint: 'Struct tag mapping ID to column id: db:"id"' },
+                { answers: ['db:"silver_balance"'], hint: 'Struct tag mapping SilverBalance to silver_balance' }
+              ]
+            },
+            {
+              prompt: "Collect all rows into []LeaderboardRow using pgx/v5 generics.",
+              template: `rows, err := s.pool.Query(ctx, \`\n\tSELECT id, username, silver_balance FROM players\n\tORDER BY silver_balance DESC, id ASC LIMIT $1\n\`, limit)\nif err != nil {\n\treturn nil, err\n}\nreturn pgx.{{0}}(rows, pgx.{{1}}[LeaderboardRow])`,
+              blanks: [
+                { answers: ["CollectRows"], hint: "pgx generic helper that collects all rows into []T" },
+                { answers: ["RowToStructByName"], hint: "RowToFunc that maps SQL columns by name/db tag" }
+              ]
+            }
+          ]
+        },
+        practice: {
+          drills: [
+            { q: "What is the difference between RowToStructByName and RowToStructByNameLax?", sol: "RowToStructByName errors if the SQL returns an extra column not on the struct; RowToStructByNameLax ignores extra columns." },
+            { q: "Write a CollectOneRow call for a Player struct.", sol: `rows, _ := pool.Query(ctx, "SELECT id, username FROM players WHERE id = $1", id)\np, err := pgx.CollectOneRow(rows, pgx.RowToStructByNameLax[Player])` },
+            { q: "How do you collect a single column of int64 IDs without a struct?", sol: `ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])` }
+          ],
+          openEnded: {
+            q: "Without running the code, explain what happens if your SELECT returns 5 columns but your struct only has 4 matching fields when using RowToStructByName.",
+            model: "RowToStructByName strictly fails with an error reporting the unmapped column. This is a great safety net against schema drift; if you intentionally only want a subset of columns, use RowToStructByNameLax."
+          },
+          ide: {
+            file: "internal/store/leaderboard.go",
+            task: "Refactor TopPlayers to use LeaderboardRow with db tags and pgx.CollectRows(rows, pgx.RowToStructByName[LeaderboardRow]).",
+            cmd: "go test -race -v ./internal/store/...",
+            criteria: ["Uses db struct tags", "Uses pgx.CollectRows + pgx.RowToStructByName"],
+            staticChecks: [
+              { label: "Uses pgx.CollectRows", regex: /pgx\.CollectRows/ },
+              { label: "Uses RowToStructByName", regex: /RowToStructByName/ }
+            ]
+          },
+          quiz: {
+            mc: {
+              q: "Does pgx.CollectRows automatically close rows and check rows.Err()?",
+              opts: ["No, you must still defer rows.Close() and check rows.Err().", "Yes, CollectRows handles closing rows and returning rows.Err().", "Only if you pass a context.", "Only for CollectOneRow."],
+              correct: 1,
+              exp: "pgx.CollectRows internally defers rows.Close() and returns rows.Err(), eliminating the most common pgx boilerplate bugs."
+            },
+            sata: {
+              q: "Select ALL valid pgx/v5 RowToFunc helpers:",
+              opts: ["pgx.RowToStructByName[T]", "pgx.RowToStructByNameLax[T]", "pgx.RowTo[int64]", "pgx.RowToAutoSQL[T]"],
+              correct: [0, 1, 2],
+              exp: "RowToStructByName, RowToStructByNameLax, and RowTo[T] are built into pgx/v5."
+            }
+          }
+        }
+      },
+
+      {
+        id: "2.3", unit: "UNIT 2", title: "Bulk Writes with pgx.Batch & CopyFrom",
+        target: "Eliminate N+1 network round-trips using pgx.Batch for mixed writes and pool.CopyFrom for 100,000-row bulk seeding.",
+        learn: {
+          context: "A telemetry ingester needs to update 50 device heartbeats in one network round-trip (Batch) and bulk-load 100,000 historical events in under 1 second (CopyFrom).",
+          steps: [
+            {
+              heading: "Queue multiple statements into a pgx.Batch",
+              code: `batch := &pgx.Batch{}\nfor _, id := range deviceIDs {\n\tbatch.Queue(\`UPDATE devices SET seen_at = NOW() WHERE id = $1\`, id)\n}`,
+              why: "Queuing 50 updates into a Batch pipelines them over a single network round-trip instead of 50 sequential round-trips."
+            },
+            {
+              heading: "SendBatch, defer br.Close(), and read results",
+              code: `br := s.pool.SendBatch(ctx, batch)\ndefer br.Close()\nfor range deviceIDs {\n\tif _, err := br.Exec(); err != nil {\n\t\treturn fmt.Errorf("batch exec: %w", err)\n\t}\n}`,
+              why: "You MUST call br.Exec() (or br.QueryRow()) once per queued item to check errors, and defer br.Close() to release the connection."
+            },
+            {
+              heading: "Bulk-insert 100k rows with pool.CopyFrom",
+              code: `n, err := s.pool.CopyFrom(\n\tctx,\n\tpgx.Identifier{"events"},\n\t[]string{"device_id", "kind"},\n\tpgx.CopyFromRows(rows),\n)`,
+              why: "CopyFrom streams binary COPY protocol directly into Postgres—inserting 100,000 rows in ~0.5–1.5 seconds instead of minutes."
+            }
+          ],
+          fullCode: `func SeedEvents(ctx context.Context, pool *pgxpool.Pool, rows [][]any) (int64, error) {\n\treturn pool.CopyFrom(\n\t\tctx,\n\t\tpgx.Identifier{"events"},\n\t\t[]string{"device_id", "kind"},\n\t\tpgx.CopyFromRows(rows),\n\t)\n}`
+        },
+        doCode: {
+          scenario: "Build cmd/seed/main.go to bulk-insert 100,000 mock players into idle-engine using pool.CopyFrom.",
+          steps: [
+            {
+              prompt: "Build the 100,000-row slice and pass it to pool.CopyFrom.",
+              template: `rows := make([][]any, 0, 100_000)\nfor i := 0; i < 100_000; i++ {\n\trows = append(rows, []any{fmt.Sprintf("player_%06d", i), int64(rand.IntN(500_000))})\n}\nn, err := pool.{{0}}(\n\tctx,\n\tpgx.{{1}}{"players"},\n\t[]string{"username", "silver_balance"},\n\tpgx.{{2}}(rows),\n)`,
+              blanks: [
+                { answers: ["CopyFrom"], hint: "pgxpool bulk-insert method using Postgres COPY" },
+                { answers: ["Identifier"], hint: "pgx type for table name: pgx.Identifier{\"players\"}" },
+                { answers: ["CopyFromRows"], hint: "Adapter that wraps [][]any as a CopyFromSource" }
+              ]
+            },
+            {
+              prompt: "Also complete a pgx.Batch send + close pattern for batch-granting bonus silver.",
+              template: `br := pool.{{0}}(ctx, batch)\n{{1}} br.{{2}}()`,
+              blanks: [
+                { answers: ["SendBatch"], hint: "Sends a *pgx.Batch over the pool" },
+                { answers: ["defer"], hint: "Ensure BatchResults is closed" },
+                { answers: ["Close"], hint: "Releases the underlying connection" }
+              ]
+            }
+          ]
+        },
+        practice: {
+          drills: [
+            { q: "When should you choose CopyFrom over pgx.Batch?", sol: "Use CopyFrom for pure bulk INSERTs into a single table (fastest possible). Use pgx.Batch for mixed INSERT/UPDATE/SELECT statements." },
+            { q: "Write a 3-line pgx.Batch queuing two different SQL statements.", sol: `b := &pgx.Batch{}\nb.Queue("UPDATE players SET silver_balance = silver_balance + 50 WHERE id = $1", 1)\nb.Queue("INSERT INTO economy_ledger (player_id, delta, reason, idempotency_key) VALUES ($1, 50, 'bonus', $2)", 1, "b-1")` },
+            { q: "Why is defer br.Close() mandatory after SendBatch?", sol: "BatchResults holds a checked-out connection from pgxpool until Close() is called." }
+          ],
+          openEnded: {
+            q: "Without running the code, explain why seeding 100,000 rows in a Go for-loop calling pool.Exec is 50x slower than pool.CopyFrom.",
+            model: "100,000 pool.Exec calls require 100,000 separate network round-trips, SQL parses, and implicit transaction commits (WAL flushes). CopyFrom streams all 100,000 rows in binary format inside a single COPY operation and single WAL commit."
+          },
+          ide: {
+            file: "cmd/seed/main.go",
+            task: "Create cmd/seed/main.go that seeds 100,000 players into idle_engine using pool.CopyFrom and prints the elapsed duration.",
+            cmd: "go run ./cmd/seed",
+            criteria: ["Uses pool.CopyFrom + pgx.CopyFromRows", "Seeds 100,000 players", "Prints row count and elapsed time"],
+            staticChecks: [
+              { label: "Uses CopyFrom", regex: /CopyFrom\(/ },
+              { label: "Uses CopyFromRows", regex: /CopyFromRows\(/ }
+            ]
+          },
+          quiz: {
+            mc: {
+              q: "What happens if you call SendBatch and forget to call br.Close()?",
+              opts: [
+                "Nothing, GC closes it immediately.",
+                "The pooled Postgres connection can leak until the pool is exhausted.",
+                "Postgres automatically rolls back the batch.",
+                "Go refuses to compile."
+              ],
+              correct: 1,
+              exp: "BatchResults holds a connection from pgxpool; always defer br.Close() right after SendBatch."
+            },
+            sata: {
+              q: "Select ALL true statements about pgx.Batch and CopyFrom:",
+              opts: [
+                "CopyFrom uses PostgreSQL's binary COPY protocol for maximum insert throughput.",
+                "pgx.Batch can mix UPDATE, INSERT, and SELECT statements in one round-trip.",
+                "You should call br.Exec() or br.QueryRow() for each queued statement to check errors.",
+                "CopyFrom supports UPDATE and DELETE statements."
+              ],
+              correct: [0, 1, 2],
+              exp: "CopyFrom is strictly for bulk INSERTs. Use pgx.Batch for mixed statements."
+            }
+          }
+        }
+      },
+
+      // ===================== UNIT 3 =====================
+      {
+        id: "3.1", unit: "UNIT 3", title: "Transaction Lifecycle (BeginTx, Rollback, Commit)",
+        target: "Execute multi-statement atomic writes with BeginTx, defer tx.Rollback(ctx), and tx.Commit(ctx), understanding why pgx.ErrTxClosed is expected after Commit.",
+        learn: {
+          context: "A bank transfer debits Account A and credits Account B. If the credit fails, the debit MUST roll back automatically so money is never destroyed.",
+          steps: [
+            {
+              heading: "Start the transaction and defer Rollback immediately",
+              code: `tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})\nif err != nil {\n\treturn fmt.Errorf("begin tx: %w", err)\n}\ndefer tx.Rollback(ctx)`,
+              why: "Deferring tx.Rollback(ctx) right after BeginTx guarantees that any early error return or panic rolls back the transaction and releases the connection."
+            },
+            {
+              heading: "Run all queries on tx (NEVER s.pool!)",
+              code: `if _, err := tx.Exec(ctx, \`UPDATE accounts SET bal = bal - $1 WHERE id = $2\`, amt, from); err != nil {\n\treturn err\n}\nif _, err := tx.Exec(ctx, \`UPDATE accounts SET bal = bal + $1 WHERE id = $2\`, amt, to); err != nil {\n\treturn err\n}`,
+              why: "Accidentally calling s.pool.Exec instead of tx.Exec runs that query OUTSIDE the transaction—meaning it won't roll back on error!"
+            },
+            {
+              heading: "Commit at the end",
+              code: `if err := tx.Commit(ctx); err != nil {\n\treturn fmt.Errorf("commit tx: %w", err)\n}\nreturn nil`,
+              why: "After tx.Commit(ctx) succeeds, the deferred tx.Rollback(ctx) runs and harmlessly returns pgx.ErrTxClosed (a safe no-op)."
+            }
+          ],
+          fullCode: `func (s *BankStore) Transfer(ctx context.Context, from, to, amt int64) error {\n\ttx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})\n\tif err != nil {\n\t\treturn fmt.Errorf("begin tx: %w", err)\n\t}\n\tdefer tx.Rollback(ctx)\n\n\tif _, err := tx.Exec(ctx, \`UPDATE accounts SET bal = bal - $1 WHERE id = $2\`, amt, from); err != nil {\n\t\treturn err\n\t}\n\tif _, err := tx.Exec(ctx, \`UPDATE accounts SET bal = bal + $1 WHERE id = $2\`, amt, to); err != nil {\n\t\treturn err\n\t}\n\treturn tx.Commit(ctx)\n}`
+        },
+        doCode: {
+          scenario: "Write an atomic silver purchase in idle-engine that deducts silver and records an economy_ledger row in one transaction.",
+          steps: [
+            {
+              prompt: "Start a transaction and schedule automatic rollback on error.",
+              template: `tx, err := s.pool.{{0}}(ctx, pgx.TxOptions{})\nif err != nil {\n\treturn err\n}\n{{1}} tx.{{2}}(ctx)`,
+              blanks: [
+                { answers: ["BeginTx"], hint: "Starts a transaction with pgx.TxOptions" },
+                { answers: ["defer"], hint: "Runs Rollback automatically if we return early" },
+                { answers: ["Rollback"], hint: "Aborts uncommitted changes" }
+              ]
+            },
+            {
+              prompt: "Execute both writes on tx (not s.pool) and commit.",
+              template: `if _, err := {{0}}.Exec(ctx, \`UPDATE players SET silver_balance = silver_balance - $1 WHERE id = $2\`, cost, playerID); err != nil {\n\treturn err\n}\nif _, err := {{1}}.Exec(ctx, \`INSERT INTO economy_ledger (player_id, delta, reason, idempotency_key) VALUES ($1, $2, 'shop', $3)\`, playerID, -cost, key); err != nil {\n\treturn err\n}\nreturn tx.{{2}}(ctx)`,
+              blanks: [
+                { answers: ["tx"], hint: "Transaction handle (never s.pool!)" },
+                { answers: ["tx"], hint: "Transaction handle (never s.pool!)" },
+                { answers: ["Commit"], hint: "Makes all writes durable atomically" }
+              ]
+            }
+          ]
+        },
+        practice: {
+          drills: [
+            { q: "Rewrite the BeginTx/Rollback/Commit boilerplate using pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error { ... }).", sol: `err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {\n\t// return nil to commit, non-nil to rollback\n\treturn nil\n})` },
+            { q: "What error does deferred tx.Rollback(ctx) return after tx.Commit(ctx) already succeeded?", sol: "pgx.ErrTxClosed — which is expected and safe to ignore." },
+            { q: "What happens if you pass a cancelled ctx to defer tx.Rollback(ctx)?", sol: "pgx still cleans up the connection, though for critical rollbacks you can check errors.Is(err, pgx.ErrTxClosed)." }
+          ],
+          openEnded: {
+            q: "Without running the code, explain what happens if you start tx := pool.BeginTx(...) and accidentally run the second INSERT using s.pool.Exec instead of tx.Exec.",
+            model: "s.pool.Exec checks out a DIFFERENT connection from the pool and runs in auto-commit mode outside the transaction. If the transaction later rolls back, that INSERT remains committed in the database—corrupting your ledger! Worse, if the pool has only 1 connection left, it can self-deadlock."
+          },
+          ide: {
+            file: "migrations/002_economy.sql & internal/store/economy.go",
+            task: "Create economy_ledger and idempotency_keys tables and write a transactional SpendSilver(ctx, playerID, cost, key) method.",
+            cmd: "docker compose exec -T db psql -U postgres -d idle_engine < migrations/002_economy.sql && go test -v ./internal/store/...",
+            criteria: ["Uses BeginTx + defer tx.Rollback(ctx) + tx.Commit(ctx)", "All queries run on tx", "Writes to both players and economy_ledger"],
+            staticChecks: [
+              { label: "Uses BeginTx or BeginFunc", regex: /Begin(Tx|Func)\(/ },
+              { label: "Uses tx.Exec / tx.QueryRow", regex: /tx\.(Exec|QueryRow)\(/ }
+            ]
+          },
+          quiz: {
+            mc: {
+              q: "Why is defer tx.Rollback(ctx) placed immediately after BeginTx?",
+              opts: [
+                "It rolls back the transaction even after Commit succeeds.",
+                "It guarantees any early error return or panic rolls back and releases the connection, while being a safe no-op after Commit.",
+                "It makes queries run faster.",
+                "pgx requires it to compile."
+              ],
+              correct: 1,
+              exp: "Deferring Rollback prevents leaked open transactions on early returns and safely returns pgx.ErrTxClosed after a successful Commit."
+            },
+            sata: {
+              q: "Select ALL true statements about pgx transactions:",
+              opts: [
+                "Calling s.pool.Exec inside a transaction runs that query OUTSIDE the transaction.",
+                "pgx.BeginFunc automatically commits on nil error and rolls back on non-nil error or panic.",
+                "After tx.Commit(ctx) succeeds, tx.Rollback(ctx) returns pgx.ErrTxClosed.",
+                "Transactions automatically lock every table in the database."
+              ],
+              correct: [0, 1, 2],
+              exp: "Postgres uses MVCC and row-level locks, never locking every table automatically."
+            }
+          }
+        }
+      },
+
+      {
+        id: "3.2", unit: "UNIT 3", title: "Race-Condition-Proof Economy (FOR UPDATE & Idempotency)",
+        target: "Prevent double-claims and double-spends using SELECT ... FOR UPDATE, atomic conditional UPDATEs, and UNIQUE idempotency keys with ON CONFLICT DO NOTHING.",
+        learn: {
+          context: "A gift-card API receives two identical redeem requests at the exact same millisecond on flaky mobile Wi-Fi. Without row locking and idempotency, both requests read balance=$50 and issue $100 in goods.",
+          steps: [
+            {
+              heading: "Lock the parent row FIRST with SELECT ... FOR UPDATE",
+              code: `var bal int64\nerr := tx.QueryRow(ctx, \`\n\tSELECT balance FROM cards WHERE id = $1 FOR UPDATE\n\`, cardID).Scan(&bal)`,
+              why: "FOR UPDATE acquires a row-level exclusive lock. Any concurrent transaction for the same cardID blocks right here until this transaction commits—serializing access cleanly."
+            },
+            {
+              heading: "Check & record the idempotency key inside the same lock",
+              code: `var cached int64\nerr = tx.QueryRow(ctx, \`SELECT result_bal FROM idem_keys WHERE key = $1\`, key).Scan(&cached)\nif err == nil { return cached, nil } // Safe replay!\n// ... perform update ...\n_, err = tx.Exec(ctx, \`INSERT INTO idem_keys (key, result_bal) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING\`, key, newBal)`,
+              why: "Because we locked the card row first, two retries with the same key cannot race past the SELECT check. On replay, the second request returns the cached result with 200 OK."
+            },
+            {
+              heading: "Use atomic conditional UPDATE for spends",
+              code: `tag, err := tx.Exec(ctx, \`\n\tUPDATE cards SET balance = balance - $1\n\tWHERE id = $2 AND balance >= $1\n\`, cost, cardID)\nif tag.RowsAffected() == 0 { return ErrInsufficientFunds }`,
+              why: "Checking balance >= $1 inside the UPDATE WHERE clause makes the check-and-deduct atomic at the database level."
+            }
+          ],
+          fullCode: `func (s *CardStore) Redeem(ctx context.Context, cardID, cost int64, key string) (int64, error) {\n\tvar finalBal int64\n\terr := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {\n\t\tvar bal int64\n\t\tif err := tx.QueryRow(ctx, \`SELECT balance FROM cards WHERE id = $1 FOR UPDATE\`, cardID).Scan(&bal); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tvar cached int64\n\t\tif err := tx.QueryRow(ctx, \`SELECT result_bal FROM idem_keys WHERE key = $1\`, key).Scan(&cached); err == nil {\n\t\t\tfinalBal = cached\n\t\t\treturn nil\n\t\t}\n\t\tif bal < cost { return ErrInsufficientFunds }\n\t\tfinalBal = bal - cost\n\t\tif _, err := tx.Exec(ctx, \`UPDATE cards SET balance = $1 WHERE id = $2\`, finalBal, cardID); err != nil { return err }\n\t\t_, err := tx.Exec(ctx, \`INSERT INTO idem_keys (key, result_bal) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING\`, key, finalBal)\n\t\treturn err\n\t})\n\treturn finalBal, err\n}`
+        },
+        doCode: {
+          scenario: "Build ClaimOffline in idle-engine so 50 simultaneous claim requests can never double-pay silver.",
+          steps: [
+            {
+              prompt: "Lock the player row first inside the transaction.",
+              template: `err := tx.QueryRow(ctx, \`\n\tSELECT silver_balance, silver_per_min, last_resolved_at\n\tFROM players WHERE id = $1 {{0}}\n\`, playerID).Scan(&bal, &rate, &lastResolved)`,
+              blanks: [
+                { answers: ["FOR UPDATE"], hint: "SQL clause that acquires an exclusive row lock" }
+              ]
+            },
+            {
+              prompt: "Check idempotency_keys; if found, return cached silver safely.",
+              template: `var cached int64\nerr = tx.QueryRow(ctx, \`SELECT response_silver FROM idempotency_keys WHERE key = $1\`, idemKey).Scan(&cached)\nif err == {{0}} {\n\tfinalSilver = cached\n\treturn {{1}}\n}`,
+              blanks: [
+                { answers: ["nil"], hint: "err == nil means the key already existed" },
+                { answers: ["nil"], hint: "Return nil from BeginFunc to finish cleanly without double-paying" }
+              ]
+            },
+            {
+              prompt: "Insert the idempotency key with conflict safety.",
+              template: `_, err = tx.Exec(ctx, \`\n\tINSERT INTO idempotency_keys (key, player_id, response_silver)\n\tVALUES ($1, $2, $3) {{0}} (key) {{1}}\n\`, idemKey, playerID, finalSilver)`,
+              blanks: [
+                { answers: ["ON CONFLICT"], hint: "PostgreSQL upsert/conflict clause" },
+                { answers: ["DO NOTHING"], hint: "Ignore duplicate key without aborting transaction" }
+              ]
+            }
+          ]
+        },
+        practice: {
+          drills: [
+            { q: "Write an atomic conditional UPDATE that deducts $1 silver from player $2 only if silver_balance >= $1.", sol: `tag, err := tx.Exec(ctx, "UPDATE players SET silver_balance = silver_balance - $1 WHERE id = $2 AND silver_balance >= $1", cost, id)` },
+            { q: "If Player 1 trades with Player 2 while Player 2 simultaneously trades with Player 1, how do you prevent a deadlock?", sol: "Lock both rows in consistent ascending ID order: SELECT id FROM players WHERE id IN ($1, $2) ORDER BY id ASC FOR UPDATE." },
+            { q: "Why does SELECT ... FOR UPDATE on a non-existent idempotency key NOT block a second transaction?", sol: "Row locks only lock existing rows. Locking the existing player row first (or using a UNIQUE constraint) solves this." }
+          ],
+          openEnded: {
+            q: "Without running the code, explain why checking idempotency_keys BEFORE locking the player row with FOR UPDATE still allows a race condition.",
+            model: "If two identical requests arrive simultaneously and check idempotency_keys first, neither row exists yet, so both see pgx.ErrNoRows and proceed. Locking the existing player row first serializes both transactions so the second one always sees the first transaction's committed key."
+          },
+          ide: {
+            file: "internal/store/claim.go",
+            task: "Implement ClaimOffline(ctx, playerID, idemKey, now) using pgx.BeginFunc, SELECT ... FOR UPDATE, idempotency_keys, and economy_ledger.",
+            cmd: "go test -race -v ./internal/store/...",
+            criteria: ["Locks players row with FOR UPDATE", "Checks and inserts idempotency_keys", "Writes append-only economy_ledger row"],
+            staticChecks: [
+              { label: "Uses FOR UPDATE", regex: /FOR\s+UPDATE/i },
+              { label: "Uses ON CONFLICT", regex: /ON\s+CONFLICT/i }
+            ]
+          },
+          quiz: {
+            mc: {
+              q: "What is the cleanest way to prevent deadlocks when locking two player rows in a trade transaction?",
+              opts: [
+                "Use sleep(100ms) between locks.",
+                "Always lock rows in a consistent global order (e.g., ORDER BY id ASC FOR UPDATE).",
+                "Remove transactions completely.",
+                "Use READ UNCOMMITTED isolation."
+              ],
+              correct: 1,
+              exp: "Consistent lock ordering (lowest ID first) eliminates circular wait, making deadlocks impossible."
+            },
+            sata: {
+              q: "Select ALL mechanisms that protect a game economy against concurrency exploits:",
+              opts: [
+                "SELECT ... FOR UPDATE on the player row inside a transaction.",
+                "Database-level CHECK (silver_balance >= 0) constraints.",
+                "UNIQUE idempotency_key constraints with safe replay.",
+                "Checking if player.Silver >= cost in Go memory without locking."
+              ],
+              correct: [0, 1, 2],
+              exp: "Checking balance in Go memory without a DB lock is a classic TOCTOU (time-of-check to time-of-use) race condition."
+            }
+          }
+        }
+      },
+
+      {
+        id: "3.3", unit: "UNIT 3", title: "Postgres Job Queue Workers (SKIP LOCKED & Graceful Shutdown)",
+        target: "Build a crash-safe Postgres job queue using FOR UPDATE SKIP LOCKED and locked_until lease recovery, driven by a bounded Go worker pool.",
+        learn: {
+          context: "A billing platform processes nightly PDF invoices across 5 worker goroutines. Workers must never grab the same job, and if a pod crashes mid-job, another worker must reclaim it after 30 seconds.",
+          steps: [
+            {
+              heading: "Claim the next job atomically with FOR UPDATE SKIP LOCKED",
+              code: `UPDATE jobs\nSET status = 'processing', locked_until = NOW() + INTERVAL '30 seconds', attempts = attempts + 1\nWHERE id = (\n\tSELECT id FROM jobs\n\tWHERE (status = 'pending' AND run_at <= NOW())\n\t   OR (status = 'processing' AND locked_until < NOW())\n\tORDER BY id\n\tFOR UPDATE SKIP LOCKED\n\tLIMIT 1\n)\nRETURNING id, kind, payload`,
+              why: "SKIP LOCKED makes concurrent workers immediately skip rows locked by other workers instead of blocking. The locked_until < NOW() clause automatically rescues zombie jobs left by crashed pods."
+            },
+            {
+              heading: "Run a bounded worker pool that drains on ctx.Done()",
+              code: `var wg sync.WaitGroup\nfor i := 0; i < numWorkers; i++ {\n\twg.Add(1)\n\tgo func() {\n\t\tdefer wg.Done()\n\t\tfor {\n\t\t\tselect {\n\t\t\tcase <-ctx.Done(): return\n\t\t\tcase <-ticker.C:\n\t\t\t\tp.processOne(ctx)\n\t\t\t}\n\t\t}\n\t}()\n}\nwg.Wait()`,
+              why: "Bounding goroutines to numWorkers prevents memory spikes, and wg.Wait() guarantees main() waits for in-flight jobs to finish before exiting on SIGTERM."
+            }
+          ],
+          fullCode: `func (p *Pool) Run(ctx context.Context) {\n\tvar wg sync.WaitGroup\n\tfor i := 0; i < p.workers; i++ {\n\t\twg.Add(1)\n\t\tgo func() {\n\t\t\tdefer wg.Done()\n\t\t\tticker := time.NewTicker(100 * time.Millisecond)\n\t\t\tdefer ticker.Stop()\n\t\t\tfor {\n\t\t\t\tselect {\n\t\t\t\tcase <-ctx.Done():\n\t\t\t\t\treturn\n\t\t\t\tcase <-ticker.C:\n\t\t\t\t\tp.processOne(ctx)\n\t\t\t\t}\n\t\t\t}\n\t\t}()\n\t}\n\twg.Wait()\n}`
+        },
+        doCode: {
+          scenario: "Implement idle-engine's background worker query and graceful shutdown loop in internal/worker/pool.go.",
+          steps: [
+            {
+              prompt: "Complete the SKIP LOCKED claim query with zombie lease recovery.",
+              template: `SELECT id FROM jobs\nWHERE (status = 'pending' AND run_at <= NOW())\n   OR (status = 'processing' AND {{0}} < NOW())\nORDER BY id\nFOR UPDATE {{1}}\nLIMIT 1`,
+              blanks: [
+                { answers: ["locked_until"], hint: "Timestamp column storing when a worker's lease expires" },
+                { answers: ["SKIP LOCKED"], hint: "Clause that skips rows locked by other workers" }
+              ]
+            },
+            {
+              prompt: "Wire signal.NotifyContext in main() and exit the worker goroutine cleanly.",
+              template: `ctx, stop := signal.{{0}}(context.Background(), os.Interrupt, syscall.SIGTERM)\ndefer stop()\n// inside worker loop:\nselect {\ncase <-ctx.{{1}}():\n\treturn\ncase <-ticker.C:\n\tp.processOne(ctx)\n}`,
+              blanks: [
+                { answers: ["NotifyContext"], hint: "os/signal helper that cancels ctx on SIGINT/SIGTERM" },
+                { answers: ["Done"], hint: "Channel closed when context is cancelled" }
+              ]
+            }
+          ]
+        },
+        practice: {
+          drills: [
+            { q: "Write a partial index on jobs(id) covering only pending and processing rows.", sol: `CREATE INDEX idx_jobs_claimable ON jobs (id) WHERE status IN ('pending', 'processing');` },
+            { q: "Why should the final UPDATE jobs SET status = 'completed' use context.Background() (with a short timeout) instead of the shutting-down ctx?", sol: "If SIGTERM cancels ctx right after the job handler succeeds, using a fresh 2s timeout ensures the 'completed' status still commits so the job isn't re-run." },
+            { q: "Why is defer ticker.Stop() required inside the worker goroutine?", sol: "Stopping the ticker releases its internal timer resources when the worker exits." }
+          ],
+          openEnded: {
+            q: "Without running the code, explain what happens if you use plain FOR UPDATE instead of FOR UPDATE SKIP LOCKED with 10 concurrent workers.",
+            model: "With plain FOR UPDATE, all 10 workers try to lock the exact same lowest-ID pending row. 9 workers sit blocked waiting for Worker 1 to finish, destroying concurrency and throughput. SKIP LOCKED lets each worker grab a different row simultaneously."
+          },
+          ide: {
+            file: "migrations/003_jobs.sql & internal/worker/pool.go",
+            task: "Create the jobs table with partial index and implement a 5-worker Pool using FOR UPDATE SKIP LOCKED + locked_until recovery.",
+            cmd: "docker compose exec -T db psql -U postgres -d idle_engine < migrations/003_jobs.sql && go test -race -v ./internal/worker/...",
+            criteria: ["Uses FOR UPDATE SKIP LOCKED", "Includes locked_until zombie recovery", "Bounded worker count + wg.Wait() on ctx.Done()"],
+            staticChecks: [
+              { label: "Uses SKIP LOCKED", regex: /SKIP\s+LOCKED/i },
+              { label: "Uses sync.WaitGroup", regex: /WaitGroup/ },
+              { label: "Handles ctx.Done()", regex: /ctx\.Done\(\)/ }
+            ]
+          },
+          quiz: {
+            mc: {
+              q: "What is the purpose of locked_until < NOW() in the job claim query?",
+              opts: [
+                "It deletes old completed jobs.",
+                "It allows another worker to reclaim a job if the original worker crashed mid-processing.",
+                "It sorts jobs by priority.",
+                "It prevents SQL injection."
+              ],
+              correct: 1,
+              exp: "Lease timeouts (locked_until) ensure crashed workers never leave jobs permanently stuck in 'processing'."
+            },
+            sata: {
+              q: "Select ALL true statements about Postgres job queues in Go:",
+              opts: [
+                "FOR UPDATE SKIP LOCKED prevents multiple workers from claiming the same row.",
+                "A partial index WHERE status IN ('pending', 'processing') keeps the index tiny even with millions of completed jobs.",
+                "signal.NotifyContext cancels ctx cleanly on SIGINT/SIGTERM.",
+                "Spawning an unbounded goroutine for every pending row is safer than a bounded worker pool."
+              ],
+              correct: [0, 1, 2],
+              exp: "Always use a bounded worker pool so traffic spikes don't OOM your service or exhaust pgxpool."
+            }
+          }
+        }
+      },
+
+      // ===================== UNIT 4 =====================
+      {
+        id: "4.1", unit: "UNIT 4", title: "Wiring pgxpool into net/http (Go 1.22+)",
+        target: "Wire your store into Go 1.22+ enhanced net/http routing (GET /players/{id}, r.PathValue), propagate r.Context(), and configure production http.Server timeouts.",
+        learn: {
+          context: "A microservice exposes GET /items/{id} using only Go's standard library—no third-party router needed in Go 1.22+. It parses path params, propagates request cancellation to Postgres, and encodes JSON.",
+          steps: [
+            {
+              heading: "Register method + path param routes on http.NewServeMux",
+              code: `mux := http.NewServeMux()\nmux.HandleFunc("GET /items/{id}", h.GetItem)`,
+              why: "Go 1.22+ ServeMux natively supports HTTP method matching and {wildcard} path parameters with zero external dependencies."
+            },
+            {
+              heading: "Read r.PathValue and pass r.Context() to the store",
+              code: `id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)\nif err != nil {\n\thttp.Error(w, \`{"error":"invalid id"}\`, http.StatusBadRequest)\n\treturn\n}\nitem, err := h.store.GetByID(r.Context(), id)`,
+              why: "Passing r.Context() ensures that if the client closes the connection, Postgres cancels the in-flight query automatically."
+            },
+            {
+              heading: "Configure explicit http.Server timeouts",
+              code: `srv := &http.Server{\n\tAddr:              ":8080",\n\tHandler:           mux,\n\tReadHeaderTimeout: 5 * time.Second,\n\tReadTimeout:       10 * time.Second,\n\tWriteTimeout:      15 * time.Second,\n\tIdleTimeout:       60 * time.Second,\n}`,
+              why: "http.ListenAndServe(\":8080\", mux) uses a default server with ZERO timeouts, leaving you exposed to Slowloris attacks."
+            }
+          ],
+          fullCode: `func (h *Handler) GetItem(w http.ResponseWriter, r *http.Request) {\n\tw.Header().Set("Content-Type", "application/json")\n\tid, err := strconv.ParseInt(r.PathValue("id"), 10, 64)\n\tif err != nil {\n\t\tw.WriteHeader(http.StatusBadRequest)\n\t\t_, _ = w.Write([]byte(\`{"error":"invalid id"}\`))\n\t\treturn\n\t}\n\titem, err := h.store.GetByID(r.Context(), id)\n\tif errors.Is(err, store.ErrNotFound) {\n\t\tw.WriteHeader(http.StatusNotFound)\n\t\t_, _ = w.Write([]byte(\`{"error":"not found"}\`))\n\t\treturn\n\t}\n\tif err != nil {\n\t\tw.WriteHeader(http.StatusInternalServerError)\n\t\treturn\n\t}\n\t_ = json.NewEncoder(w).Encode(item)\n}`
+        },
+        doCode: {
+          scenario: "Wire GET /players/{id} and POST /players/{id}/claim into idle-engine's HTTP server.",
+          steps: [
+            {
+              prompt: "Register the Go 1.22+ routes on http.NewServeMux.",
+              template: `mux := http.NewServeMux()\nmux.HandleFunc("{{0}} /players/{id}", h.GetPlayer)\nmux.HandleFunc("{{1}} /players/{id}/claim", h.ClaimOffline)`,
+              blanks: [
+                { answers: ["GET"], hint: "HTTP method for reading a player" },
+                { answers: ["POST"], hint: "HTTP method for mutating claim action" }
+              ]
+            },
+            {
+              prompt: "Extract {id} via r.PathValue and propagate r.Context() to the store.",
+              template: `id, err := strconv.ParseInt(r.{{0}}("id"), 10, 64)\nif err != nil { w.WriteHeader(http.StatusBadRequest); return }\np, err := h.store.GetByID(r.{{1}}(), id)\n_ = json.{{2}}(w).Encode(p)`,
+              blanks: [
+                { answers: ["PathValue"], hint: "Go 1.22+ *http.Request method for {wildcard} params" },
+                { answers: ["Context"], hint: "Returns the request's context.Context" },
+                { answers: ["NewEncoder"], hint: "encoding/json streaming encoder" }
+              ]
+            }
+          ]
+        },
+        practice: {
+          drills: [
+            { q: "Write a 3-line JSON request decoder that caps body size at 1MB with http.MaxBytesReader.", sol: `r.Body = http.MaxBytesReader(w, r.Body, 1<<20)\nvar req CreatePlayerReq\nif err := json.NewDecoder(r.Body).Decode(&req); err != nil { ... }` },
+            { q: "Why should w.Header().Set(\"Content-Type\", \"application/json\") be called BEFORE w.WriteHeader(...)?", sol: "Once WriteHeader is called, HTTP headers are flushed and subsequent Header().Set() calls are ignored." },
+            { q: "Write a GET /healthz handler that pings pgxpool with a 2-second timeout.", sol: `pingCtx, cancel := context.WithTimeout(r.Context(), 2*time.Second)\ndefer cancel()\nif err := pool.Ping(pingCtx); err != nil { w.WriteHeader(http.StatusServiceUnavailable); return }\nw.WriteHeader(http.StatusOK)` }
+          ],
+          openEnded: {
+            q: "Without running the code, explain why calling http.ListenAndServe(\":8080\", mux) directly is discouraged in production Go services.",
+            model: "http.ListenAndServe uses a default http.Server with no ReadHeaderTimeout, ReadTimeout, WriteTimeout, or IdleTimeout. A slow or malicious client can hold sockets open indefinitely, exhausting file descriptors and goroutines."
+          },
+          ide: {
+            file: "cmd/api/main.go",
+            task: "Wire GET /healthz, POST /players, GET /players/{id}, and POST /players/{id}/claim into http.Server with explicit timeouts and graceful shutdown.",
+            cmd: "go run ./cmd/api & curl -i http://localhost:8080/healthz",
+            criteria: ["Uses Go 1.22+ method + {id} routing", "Propagates r.Context() to store", "Explicit http.Server timeouts + srv.Shutdown"],
+            staticChecks: [
+              { label: "Uses r.PathValue", regex: /PathValue\(/ },
+              { label: "Sets ReadHeaderTimeout", regex: /ReadHeaderTimeout/ },
+              { label: "Uses r.Context()", regex: /r\.Context\(\)/ }
+            ]
+          },
+          quiz: {
+            mc: {
+              q: "What happens if you call w.Header().Set(\"Content-Type\", \"application/json\") AFTER w.WriteHeader(http.StatusCreated)?",
+              opts: [
+                "It updates the header before sending the body.",
+                "It panics.",
+                "It is silently ignored because headers were already sent.",
+                "Go buffers it until Encode()."
+              ],
+              correct: 2,
+              exp: "Always set response headers BEFORE calling w.WriteHeader or w.Write."
+            },
+            sata: {
+              q: "Select ALL production best practices for net/http + pgxpool:",
+              opts: [
+                "Pass r.Context() into database queries.",
+                "Set ReadHeaderTimeout, ReadTimeout, WriteTimeout, and IdleTimeout on http.Server.",
+                "Use http.MaxBytesReader to bound incoming JSON request bodies.",
+                "Use context.Background() for every DB query so cancelled clients still finish."
+              ],
+              correct: [0, 1, 2],
+              exp: "Always propagate r.Context() so disconnected clients don't waste DB CPU."
+            }
+          }
+        }
+      },
+
+      {
+        id: "4.2", unit: "UNIT 4", title: "Integration Testing & -race Proof",
+        target: "Write real-Postgres integration tests using httptest.NewServer, t.Cleanup, and a 50-goroutine sync.WaitGroup concurrent double-claim attack verified with go test -race.",
+        learn: {
+          context: "Unit tests with mocked SQL pass even when your locking is broken. A real integration test spins up httptest.NewServer against local Postgres and fires 50 simultaneous goroutines at your endpoint.",
+          steps: [
+            {
+              heading: "Boot httptest.NewServer and register t.Cleanup",
+              code: `ts := httptest.NewServer(mux)\nt.Cleanup(ts.Close)\nt.Cleanup(pool.Close)`,
+              why: "t.Cleanup runs LIFO even if t.Fatalf aborts the test early, guaranteeing no leaked test servers or DB pools."
+            },
+            {
+              heading: "Unleash 50 concurrent goroutines with a channel barrier",
+              code: `const n = 50\nstart := make(chan struct{})\nvar wg sync.WaitGroup\nwg.Add(n)\nfor i := 0; i < n; i++ {\n\tgo func(i int) {\n\t\tdefer wg.Done()\n\t\t<-start\n\t\t// fire POST /claim\n\t}(i)\n}\nclose(start)\nwg.Wait()`,
+              why: "Closing the start channel unblocks all 50 goroutines at the exact same instant, maximizing lock contention in Postgres."
+            },
+            {
+              heading: "Run with -race and -count=3",
+              code: `go test -race -count=3 -v ./...`,
+              why: "-race enables Go's data-race detector; -count=3 disables Go's test cache and runs the concurrency storm 3 times."
+            }
+          ],
+          fullCode: `func TestConcurrentAttack(t *testing.T) {\n\tconst n = 50\n\tstart := make(chan struct{})\n\tvar wg sync.WaitGroup\n\twg.Add(n)\n\tfor i := 0; i < n; i++ {\n\t\tgo func(i int) {\n\t\t\tdefer wg.Done()\n\t\t\t<-start\n\t\t\t// HTTP POST /players/1/claim\n\t\t}(i)\n\t}\n\tclose(start)\n\twg.Wait()\n}`
+        },
+        doCode: {
+          scenario: "Write a 50-goroutine concurrent double-claim test in internal/store/claim_test.go.",
+          steps: [
+            {
+              prompt: "Create a start barrier channel and WaitGroup for 50 concurrent goroutines.",
+              template: `const workers = 50\nstart := make(chan {{0}})\nvar wg sync.{{1}}\nwg.Add(workers)`,
+              blanks: [
+                { answers: ["struct{}"], hint: "Zero-byte signal type in Go" },
+                { answers: ["WaitGroup"], hint: "sync primitive to wait for all goroutines" }
+              ]
+            },
+            {
+              prompt: "Wait on the barrier inside each goroutine, release all at once, and assert exact balance.",
+              template: `for i := 0; i < workers; i++ {\n\tgo func(k string) {\n\t\tdefer wg.{{0}}()\n\t\t<-{{1}}\n\t\t_, _ = s.ClaimOffline(ctx, p.ID, k, now)\n\t}(fmt.Sprintf("k-%d", i))\n}\n{{2}}(start)\nwg.{{3}}()`,
+              blanks: [
+                { answers: ["Done"], hint: "Decrements WaitGroup counter" },
+                { answers: ["start"], hint: "Barrier channel to block on" },
+                { answers: ["close"], hint: "Built-in that unblocks all receivers simultaneously" },
+                { answers: ["Wait"], hint: "Blocks until all 50 goroutines finish" }
+              ]
+            }
+          ]
+        },
+        practice: {
+          drills: [
+            { q: "Why should you never call t.Fatalf inside a spawned goroutine?", sol: "t.Fatalf calls runtime.Goexit() on the calling goroutine, which can deadlock wg.Wait(). Use t.Errorf inside goroutines instead." },
+            { q: "Write a t.Cleanup call that truncates test tables after a test finishes.", sol: `t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "TRUNCATE players CASCADE") })` },
+            { q: "What flag bypasses Go's cached test results?", sol: "-count=1 (or -count=3 to repeat 3 times)." }
+          ],
+          openEnded: {
+            q: "Without running the code, explain why mocking pgxpool in unit tests would completely miss a missing SELECT ... FOR UPDATE bug.",
+            model: "Mocks only return whatever hardcoded values you script; they do not implement PostgreSQL MVCC, row locking, or UNIQUE constraints. Only a real Postgres integration test under concurrent goroutines can prove your SQL prevents lost updates."
+          },
+          ide: {
+            file: "internal/store/claim_test.go",
+            task: "Write TestClaimOffline_ConcurrentAttack firing 50 goroutines with distinct keys against real Postgres, asserting exact silver balance and 1 ledger row.",
+            cmd: "go test -race -count=3 -v ./internal/store/...",
+            criteria: ["50 concurrent goroutines with channel barrier", "Real Postgres (no mocks)", "Passes go test -race -count=3 with 0 races"],
+            staticChecks: [
+              { label: "Uses sync.WaitGroup", regex: /WaitGroup/ },
+              { label: "Uses close(start) barrier", regex: /close\(/ },
+              { label: "Ran with -race (output)", regex: /PASS/ }
+            ]
+          },
+          quiz: {
+            mc: {
+              q: "Why should you use t.Errorf instead of t.Fatalf inside a worker goroutine?",
+              opts: [
+                "t.Errorf is faster.",
+                "t.Fatalf terminates the goroutine without reaching later code and violates testing.T's main-goroutine rule.",
+                "t.Fatalf doesn't print messages.",
+                "Go forbids t.Fatalf in tests."
+              ],
+              correct: 1,
+              exp: "Per Go's testing docs, FailNow/Fatalf must only be called from the goroutine running the Test function."
+            },
+            sata: {
+              q: "Select ALL true statements about Go integration testing:",
+              opts: [
+                "go test -race detects concurrent unsynchronized memory accesses.",
+                "close(start) unblocks all goroutines waiting on <-start simultaneously.",
+                "t.Cleanup runs even if the test fails early.",
+                "SQL mocks are sufficient to verify PostgreSQL row locking."
+              ],
+              correct: [0, 1, 2],
+              exp: "Mocks cannot test real database locking or constraints."
+            }
+          }
+        }
+      },
+
+      {
+        id: "4.3", unit: "UNIT 4", title: "EXPLAIN (ANALYZE, BUFFERS) & Composite Indexes",
+        target: "Design equality-first composite indexes, replace slow OFFSET pagination with keyset pagination, and prove Index Scan performance on 100,000 rows.",
+        learn: {
+          context: "A leaderboard query sorts 100,000 players by score descending. Without an index, Postgres does a full Seq Scan + Sort on every request. With a composite index + keyset pagination, it drops from ~45ms to <0.5ms.",
+          steps: [
+            {
+              heading: "Order composite index columns: Equality first, Sort/Range last",
+              code: `CREATE INDEX idx_players_season_rank\nON players (season_id, silver_balance DESC, id ASC);`,
+              why: "B-tree indexes are ordered left-to-right. Putting equality columns (season_id) first lets Postgres jump straight to that season's slice, already sorted by (silver_balance DESC, id ASC)."
+            },
+            {
+              heading: "Use Keyset (Cursor) pagination instead of OFFSET",
+              code: `SELECT id, username, silver_balance\nFROM players\nWHERE (silver_balance, id) < ($1, $2)\nORDER BY silver_balance DESC, id ASC\nLIMIT 50;`,
+              why: "OFFSET 50000 forces Postgres to scan and discard 50,000 rows on every page. Keyset pagination jumps directly to the cursor in O(log N) via the B-tree index."
+            },
+            {
+              heading: "Prove it with ANALYZE + EXPLAIN (ANALYZE, BUFFERS)",
+              code: `ANALYZE players;\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT id, username, silver_balance\nFROM players\nORDER BY silver_balance DESC, id ASC\nLIMIT 50;`,
+              why: "ANALYZE updates planner statistics; EXPLAIN (ANALYZE, BUFFERS) executes the query and shows real execution time, shared buffer hits, and whether an Index Scan was used."
+            }
+          ],
+          fullCode: `-- 1. Create composite index\nCREATE INDEX IF NOT EXISTS idx_players_rank\nON players (silver_balance DESC, id ASC);\n\n-- 2. Refresh planner stats\nANALYZE players;\n\n-- 3. Verify Index Scan on 100k rows\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT id, username, silver_balance\nFROM players\nORDER BY silver_balance DESC, id ASC\nLIMIT 50;`
+        },
+        doCode: {
+          scenario: "Optimize idle-engine's 100k-player leaderboard with a composite index and keyset pagination.",
+          steps: [
+            {
+              prompt: "Create the composite index matching the leaderboard ORDER BY.",
+              template: `CREATE {{0}} idx_players_rank\nON players ({{1}} DESC, {{2}} ASC);`,
+              blanks: [
+                { answers: ["INDEX"], hint: "DDL keyword to create an index" },
+                { answers: ["silver_balance"], hint: "Primary sort column" },
+                { answers: ["id"], hint: "Deterministic tie-breaker column" }
+              ]
+            },
+            {
+              prompt: "Write the keyset pagination WHERE clause and EXPLAIN command.",
+              template: `{{0}} (ANALYZE, {{1}})\nSELECT id, username, silver_balance\nFROM players\nWHERE (silver_balance, id) < ($1, $2)\nORDER BY silver_balance DESC, id ASC\nLIMIT 50;`,
+              blanks: [
+                { answers: ["EXPLAIN"], hint: "Postgres query plan command" },
+                { answers: ["BUFFERS"], hint: "Option that shows shared buffer hits/reads" }
+              ]
+            }
+          ]
+        },
+        practice: {
+          drills: [
+            { q: "Why should you include id ASC as a tie-breaker in ORDER BY silver_balance DESC, id ASC?", sol: "Without a unique tie-breaker, players with identical silver can jump between pages during pagination." },
+            { q: "What is the difference between EXPLAIN and EXPLAIN ANALYZE?", sol: "EXPLAIN only estimates the plan; EXPLAIN ANALYZE actually executes the query and reports real timings and row counts." },
+            { q: "Why might Postgres still choose a Seq Scan on a 50-row table even if an index exists?", sol: "On tiny tables, reading 1–2 heap pages sequentially is faster than traversing a B-tree index. Always test indexes on 50k–100k+ seeded rows." }
+          ],
+          openEnded: {
+            q: "Without running the code, explain why OFFSET 80000 LIMIT 50 gets slower as users scroll deeper, whereas keyset pagination stays O(log N).",
+            model: "With OFFSET 80000, Postgres must still fetch and walk past 80,000 rows before returning 50. Keyset pagination uses the B-tree index to seek directly to the last seen (silver_balance, id) tuple and read only 50 index entries."
+          },
+          ide: {
+            file: "migrations/004_indexes.sql & README.md",
+            task: "Add idx_players_rank on your 100k-seeded players table, run ANALYZE players, and capture before/after EXPLAIN (ANALYZE, BUFFERS) output.",
+            cmd: `docker compose exec db psql -U postgres -d idle_engine -c "EXPLAIN (ANALYZE, BUFFERS) SELECT id, username, silver_balance FROM players ORDER BY silver_balance DESC, id ASC LIMIT 50;"`,
+            criteria: ["Creates composite index (silver_balance DESC, id ASC)", "Runs on 100k seeded rows", "Output shows Index Scan and sub-millisecond execution time"],
+            staticChecks: [
+              { label: "Shows Index Scan", regex: /Index\s+(Only\s+)?Scan/i },
+              { label: "Shows Execution Time", regex: /Execution Time/i }
+            ]
+          },
+          quiz: {
+            mc: {
+              q: "For WHERE season_id = $1 ORDER BY score DESC LIMIT 50, what is the optimal composite index?",
+              opts: [
+                "(score DESC, season_id)",
+                "(season_id, score DESC)",
+                "Two separate single-column indexes",
+                "No index needed"
+              ],
+              correct: 1,
+              exp: "Equality columns (season_id) come first, followed by sort/range columns (score DESC)."
+            },
+            sata: {
+              q: "Select ALL true statements about PostgreSQL indexing & EXPLAIN:",
+              opts: [
+                "EXPLAIN (ANALYZE, BUFFERS) actually executes the query.",
+                "Keyset pagination avoids the linear scan penalty of large OFFSET values.",
+                "Running ANALYZE updates planner statistics after bulk CopyFrom seeding.",
+                "Adding an index speeds up INSERT and UPDATE statements."
+              ],
+              correct: [0, 1, 2],
+              exp: "Indexes speed up reads/sorts but add slight write overhead on INSERT/UPDATE because the B-tree must also be updated."
+            }
+          }
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 2. STATE & PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = "go_pgx_hmh_workbook_v1";
+    let state = {
+      activeLessonId: "1.1",
+      activePage: 0, // 0=Step It Out, 1=Do the Code, 2=More Practice
+      collapsedUnits: {},
+      completed: {},     // { "1.1": true }
+      blanks: {},        // { "1.1": { "0-0": "pgxpool.ParseConfig" } }
+      blankChecked: {},  // { "1.1": true }
+      showHints: {},     // { "1.1": false }
+      revealAnswers: {}, // { "1.1": false }
+      drills: {},        // { "1.1": { text: {}, done: {} } }
+      openEnded: {},     // { "1.1": "..." }
+      ideCode: {},       // { "1.1": "..." }
+      ideOutput: {},     // { "1.1": "..." }
+      reviews: {},       // { "1.1": { status, summary, passed_checks, issues, interview_question } }
+      mentorChats: {},   // { "1.1": [{ role, text }] }
+      quiz: {}           // { "1.1": { mc: null, sata: [], checked: false } }
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) state = Object.assign(state, JSON.parse(raw));
+      } catch (e) {}
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function getLesson(id) { return LESSONS.find(l => l.id === id) || LESSONS[0]; }
+    function getLessonIndex(id) { return LESSONS.findIndex(l => l.id === id); }
+
+    // =========================================================================
+    // 3. GEMINI API HELPER (with Exponential Backoff)
+    // =========================================================================
+    async function callGemini(systemPrompt, userPrompt, expectJson = false) {
+      const apiKey = ""; // Provided automatically at runtime
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const payload = {
+        contents: [{ parts: [{ text: userPrompt }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] }
+      };
+      if (expectJson) payload.generationConfig = { responseMimeType: "application/json" };
+
+      const delays = [1000, 2000, 4000];
+      let lastErr = null;
+      for (let i = 0; i <= delays.length; i++) {
+        try {
+          const resp = await fetch(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const data = await resp.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error("Empty response");
+          if (expectJson) {
+            const clean = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+            return JSON.parse(clean);
+          }
+          return text;
+        } catch (err) {
+          lastErr = err;
+          if (i < delays.length) await new Promise(r => setTimeout(r, delays[i]));
+        }
+      }
+      throw lastErr || new Error("API error");
+    }
+
+    // =========================================================================
+    // 4. UTILITIES (HTML Escape, Clipboard, Toast)
+    // =========================================================================
+    function esc(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("show"), 2000);
+    }
+
+    let copyPool = [];
+    function copyText(text, btn) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        if (btn) {
+          const o = btn.textContent; btn.textContent = "Copied!";
+          setTimeout(() => btn.textContent = o, 1300);
+        }
+        showToast("Copied to clipboard");
+      } catch (e) { showToast("Copy failed"); }
+      document.body.removeChild(ta);
+    }
+
+    function codeBlock(title, code) {
+      const idx = copyPool.length;
+      copyPool.push(code);
+      return `
+        <div class="code-wrap">
+          <div class="code-header">
+            <span>${esc(title)}</span>
+            <button class="copy-btn" onclick="copyText(copyPool[${idx}], this)">Copy</button>
+          </div>
+          <pre><code>${esc(code)}</code></pre>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 5. RENDER SIDEBAR
+    // =========================================================================
+    function renderSidebar() {
+      const doneCount = LESSONS.filter(l => state.completed[l.id]).length;
+      document.getElementById("progressText").textContent = `${doneCount} / ${LESSONS.length}`;
+      document.getElementById("progressFill").style.width = `${Math.round((doneCount / LESSONS.length) * 100)}%`;
+      document.getElementById("mobileProg").textContent = `${doneCount}/${LESSONS.length}`;
+
+      const nav = document.getElementById("sidebarNav");
+      nav.innerHTML = UNITS.map(u => {
+        const collapsed = !!state.collapsedUnits[u.id];
+        return `
+          <div class="unit-group ${collapsed ? "collapsed" : ""}">
+            <button class="unit-toggle" onclick="toggleUnit('${u.id}')">
+              <span>${esc(u.title)}</span>
+              <span>${collapsed ? "▸" : "▾"}</span>
+            </button>
+            <div class="unit-lessons">
+              ${u.lessons.map(lid => {
+                const l = getLesson(lid);
+                const active = state.activeLessonId === lid;
+                const done = !!state.completed[lid];
+                return `
+                  <button class="lesson-btn ${active ? "active" : ""} ${done ? "done" : ""}" onclick="selectLesson('${lid}')">
+                    <span class="lesson-check">${done ? "✓" : ""}</span>
+                    <div class="lesson-meta">
+                      <div class="lesson-num">LESSON ${l.id}</div>
+                      <div class="lesson-name">${esc(l.title)}</div>
+                    </div>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // =========================================================================
+    // 6. RENDER MAIN WORKSPACE
+    // =========================================================================
+    function renderMain() {
+      copyPool = [];
+      const l = getLesson(state.activeLessonId);
+      const idx = getLessonIndex(l.id);
+      const prevL = idx > 0 ? LESSONS[idx - 1] : null;
+      const nextL = idx < LESSONS.length - 1 ? LESSONS[idx + 1] : null;
+      const isDone = !!state.completed[l.id];
+
+      let pageHtml = "";
+      if (state.activePage === 0) pageHtml = renderPage1Learn(l);
+      else if (state.activePage === 1) pageHtml = renderPage2DoCode(l);
+      else pageHtml = renderPage3Practice(l);
+
+      document.getElementById("mainContent").innerHTML = `
+        <div class="lesson-header">
+          <div class="lh-top">
+            <div class="badge-row">
+              <span class="badge emerald">${esc(l.unit)}</span>
+              <span class="badge">LESSON ${esc(l.id)}</span>
+              ${isDone ? `<span class="badge emerald">COMPLETED ✓</span>` : ``}
+            </div>
+            <div class="nav-arrows">
+              <button class="btn" ${!prevL ? "disabled" : ""} onclick="${prevL ? `selectLesson('${prevL.id}')` : ""}">← Prev</button>
+              <button class="btn" ${!nextL ? "disabled" : ""} onclick="${nextL ? `selectLesson('${nextL.id}')` : ""}">Next →</button>
+            </div>
+          </div>
+          <h1 class="lh-title">${esc(l.title)}</h1>
+          <div class="lh-target"><strong>Learning Target:</strong> ${esc(l.target)}</div>
+        </div>
+
+        <div class="page-tabs">
+          <button class="page-tab ${state.activePage === 0 ? "active" : ""}" data-page="0" onclick="setPage(0)">
+            <span class="pt-kicker">Page 1 · Emerald</span>
+            <span class="pt-label">1. Step It Out (Learn)</span>
+          </button>
+          <button class="page-tab ${state.activePage === 1 ? "active" : ""}" data-page="1" onclick="setPage(1)">
+            <span class="pt-kicker">Page 2 · Amber</span>
+            <span class="pt-label">2. Do the Code (Fill-in-Blank)</span>
+          </button>
+          <button class="page-tab ${state.activePage === 2 ? "active" : ""}" data-page="2" onclick="setPage(2)">
+            <span class="pt-kicker">Page 3 · Indigo</span>
+            <span class="pt-label">3. More Practice (Challenge)</span>
+          </button>
+        </div>
+
+        ${pageHtml}
+
+        <div class="page-footer">
+          <button class="btn" onclick="${state.activePage > 0 ? `setPage(${state.activePage - 1})` : (prevL ? `selectLesson('${prevL.id}')` : "")}" ${state.activePage === 0 && !prevL ? "disabled" : ""}>
+            ← ${state.activePage > 0 ? "Previous Page" : "Previous Lesson"}
+          </button>
+          <button class="btn ${state.activePage === 0 ? "amber" : (state.activePage === 1 ? "indigo" : "emerald")}"
+            onclick="${state.activePage < 2 ? `setPage(${state.activePage + 1})` : (nextL ? `selectLesson('${nextL.id}')` : "")}" ${state.activePage === 2 && !nextL ? "disabled" : ""}>
+            ${state.activePage === 0 ? "Next: Do the Code →" : (state.activePage === 1 ? "Next: More Practice →" : (nextL ? `Next: Lesson ${nextL.id} →` : "Workbook Complete 🎉"))}
+          </button>
+        </div>
+      `;
+
+      bindDynamicInputs(l);
+    }
+
+    // --- PAGE 1: STEP IT OUT ---
+    function renderPage1Learn(l) {
+      return `
+        <div class="card emerald-left">
+          <div class="card-title"><span class="badge emerald">STEP IT OUT · LEARN THE CODE</span> Real-World Context</div>
+          <p>${esc(l.learn.context)}</p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Worked Example — Step by Step</div>
+          ${l.learn.steps.map((s, i) => `
+            <div class="step-block">
+              <div class="step-heading">
+                <span class="step-num">${i + 1}</span>
+                <span>${esc(s.heading)}</span>
+              </div>
+              ${codeBlock(`Step ${i + 1}`, s.code)}
+              <div class="why-box">
+                <strong>Why this line exists</strong>
+                ${esc(s.why)}
+              </div>
+            </div>
+          `).join("")}
+
+          <details class="collapsible">
+            <summary>📄 View Full Worked Example</summary>
+            <div style="margin-top:10px;">
+              ${codeBlock(`Full Worked Example — Lesson ${l.id}`, l.learn.fullCode)}
+            </div>
+          </details>
+        </div>
+      `;
+    }
+
+    // --- PAGE 2: DO THE CODE (FILL-IN-THE-BLANK) ---
+    function normalizeAns(s) {
+      return String(s || "").trim().replace(/\s+/g, " ");
+    }
+
+    function renderPage2DoCode(l) {
+      const saved = state.blanks[l.id] || {};
+      const checked = !!state.blankChecked[l.id];
+      const showHints = !!state.showHints[l.id];
+      const reveal = !!state.revealAnswers[l.id];
+
+      let totalBlanks = 0;
+      let correctBlanks = 0;
+
+      const stepsHtml = l.doCode.steps.map((st, sIdx) => {
+        let wrongHints = [];
+        let allHints = [];
+
+        const renderedCode = esc(st.template).replace(/\{\{(\d+)\}\}/g, (_, bIdxStr) => {
+          const bIdx = Number(bIdxStr);
+          const key = `${sIdx}-${bIdx}`;
+          const bSpec = st.blanks[bIdx];
+          totalBlanks++;
+
+          const val = reveal ? bSpec.answers[0] : (saved[key] || "");
+          const isMatch = bSpec.answers.some(a => normalizeAns(a) === normalizeAns(val));
+          if (checked && isMatch) correctBlanks++;
+
+          let cls = "blank-input";
+          if (reveal) cls += " correct";
+          else if (checked) {
+            cls += isMatch ? " correct" : " wrong";
+            if (!isMatch) wrongHints.push(`Blank #${bIdx + 1}: ${bSpec.hint}`);
+          }
+          allHints.push(`Blank #${bIdx + 1}: ${bSpec.hint}`);
+
+          const widthCh = Math.max(10, Math.min(24, bSpec.answers[0].length + 3));
+          return `<input type="text" class="${cls}" data-bkey="${key}" value="${esc(val)}" style="width:${widthCh}ch" placeholder="..." autocomplete="off" spellcheck="false" />`;
+        });
+
+        return `
+          <div class="step-block">
+            <div class="step-heading">
+              <span class="step-num" style="background:var(--amber-bg);border-color:rgba(245,158,11,0.5);color:#fbbf24;">${sIdx + 1}</span>
+              <span>${esc(st.prompt)}</span>
+            </div>
+            <div class="code-wrap">
+              <pre><code>${renderedCode}</code></pre>
+            </div>
+            ${wrongHints.length ? `<div>${wrongHints.map(h => `<span class="hint-tag err">💡 ${esc(h)}</span>`).join("")}</div>` : ""}
+            ${showHints && !wrongHints.length ? `<div>${allHints.map(h => `<span class="hint-tag">💡 ${esc(h)}</span>`).join("")}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="card amber-left">
+          <div class="card-title">
+            <span class="badge amber">DO THE CODE · FILL IN THE BLANK</span>
+            <span>Applied to <code>idle-engine</code></span>
+            ${checked ? `<span class="badge ${correctBlanks === totalBlanks ? "emerald" : "amber"}">${correctBlanks} / ${totalBlanks} Correct</span>` : ""}
+          </div>
+          <p>${esc(l.doCode.scenario)}</p>
+        </div>
+
+        <div class="card">
+          ${stepsHtml}
+          <div class="toolbar">
+            <button class="btn amber" onclick="checkBlanks('${l.id}')">✓ Check My Blanks</button>
+            <button class="btn" onclick="toggleHints('${l.id}')">${showHints ? "Hide Hints" : "Show Hints"}</button>
+            <button class="btn" onclick="toggleReveal('${l.id}')">${reveal ? "Hide Answers" : "Reveal Answers"}</button>
+            <button class="btn" onclick="clearBlanks('${l.id}')">Clear Blanks</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- PAGE 3: MORE PRACTICE ---
+    function renderPage3Practice(l) {
+      const p = l.practice;
+      const dState = state.drills[l.id] || { text: {}, done: {} };
+      const oeVal = state.openEnded[l.id] || "";
+      const codeVal = state.ideCode[l.id] || "";
+      const outVal = state.ideOutput[l.id] || "";
+      const rev = state.reviews[l.id];
+      const chats = state.mentorChats[l.id] || [];
+      const qState = state.quiz[l.id] || { mc: null, sata: [], checked: false };
+      const isDone = !!state.completed[l.id];
+
+      // Client-side static pre-checks
+      const combined = codeVal + "\n" + outVal;
+      const hasRace = /WARNING:\s*DATA RACE/i.test(outVal);
+      const staticHtml = p.ide.staticChecks.map(sc => {
+        const ok = sc.regex.test(combined);
+        return `<span class="pc-pill ${ok ? "ok" : "warn"}">${ok ? "✓" : "○"} ${esc(sc.label)}</span>`;
+      }).join("") + (hasRace ? `<span class="pc-pill err">🚨 DATA RACE DETECTED</span>` : "");
+
+      // AI Review Card
+      let revHtml = "";
+      if (rev) {
+        const ok = rev.status === "APPROVED";
+        revHtml = `
+          <div class="review-card ${ok ? "approved" : "changes"}">
+            <div class="review-head">
+              <span>${ok ? "✅ APPROVED — LESSON COMPLETE" : "⚠️ CHANGES REQUESTED"}</span>
+            </div>
+            <div class="review-body">
+              <p style="color:var(--text-primary);margin-bottom:8px;">${esc(rev.summary || "")}</p>
+              ${(rev.passed_checks && rev.passed_checks.length) ? `<ul class="review-list pass">${rev.passed_checks.map(x => `<li>✓ ${esc(x)}</li>`).join("")}</ul>` : ""}
+              ${(rev.issues && rev.issues.length) ? `<ul class="review-list fix">${rev.issues.map(x => `<li>▸ ${esc(x)}</li>`).join("")}</ul>` : ""}
+              ${rev.interview_question ? `<div class="why-box" style="border-left-color:var(--indigo);margin-top:10px;"><strong style="color:#a5b4fc;">Quick Interview Follow-Up</strong>${esc(rev.interview_question)}</div>` : ""}
+            </div>
+          </div>
+        `;
+      }
+
+      // Quiz grading
+      const mc = p.quiz.mc;
+      const sata = p.quiz.sata;
+
+      return `
+        <!-- SECTION A: SKILL DRILLS -->
+        <div class="card indigo-left">
+          <div class="card-title"><span class="badge indigo">SECTION A</span> Skill Drills (1–3)</div>
+          ${p.drills.map((d, i) => `
+            <div class="drill-item">
+              <div class="drill-top">
+                <div style="font-size:13px;font-weight:600;">${i + 1}. ${esc(d.q)}</div>
+                <label class="check-label">
+                  <input type="checkbox" ${dState.done[i] ? "checked" : ""} onchange="toggleDrillDone('${l.id}', ${i}, this.checked)" />
+                  <span>Done</span>
+                </label>
+              </div>
+              <textarea class="textarea sm" data-drill="${i}" placeholder="Scratchpad...">${esc(dState.text[i] || "")}</textarea>
+              <details class="collapsible" style="margin-top:8px;padding:7px 10px;">
+                <summary style="font-size:12px;">Show Sample Solution</summary>
+                <div style="margin-top:6px;">${codeBlock(`Drill ${i + 1} Solution`, d.sol)}</div>
+              </details>
+            </div>
+          `).join("")}
+        </div>
+
+        <!-- SECTION B: OPEN ENDED -->
+        <div class="card">
+          <div class="card-title"><span class="badge indigo">SECTION B</span> Open Ended · Use Structure</div>
+          <p style="color:var(--text-primary);font-weight:600;">${esc(p.openEnded.q)}</p>
+          <textarea id="openEndedInput" class="textarea sm" placeholder="Write your explanation before checking the model answer...">${esc(oeVal)}</textarea>
+          <details class="collapsible">
+            <summary>Compare with Model Answer</summary>
+            <p style="margin-top:8px;color:var(--text-secondary);">${esc(p.openEnded.model)}</p>
+          </details>
+        </div>
+
+        <!-- SECTION C: ON THE SPOT IDE CHALLENGE -->
+        <div class="card">
+          <div class="card-title">
+            <span class="badge indigo">SECTION C</span>
+            <span>On the Spot · Build in Your IDE (<code>${esc(p.ide.file)}</code>)</span>
+          </div>
+          <p>${esc(p.ide.task)}</p>
+          ${codeBlock("Terminal Command to Run", p.ide.cmd)}
+          <div style="font-size:12px;color:var(--text-secondary);margin:8px 0;">
+            <strong>Acceptance Criteria:</strong> ${p.ide.criteria.map(c => `• ${esc(c)}`).join(" &nbsp; ")}
+          </div>
+
+          <label style="display:block;font-size:12px;font-weight:600;margin:10px 0 4px;">Paste Your IDE Code</label>
+          <textarea id="ideCodeInput" class="textarea" placeholder="Paste your Go / SQL code from your IDE...">${esc(codeVal)}</textarea>
+
+          <label style="display:block;font-size:12px;font-weight:600;margin:10px 0 4px;">Paste Your Terminal / Test Output</label>
+          <textarea id="ideOutputInput" class="textarea sm" placeholder="Paste your go run / go test -race / psql output...">${esc(outVal)}</textarea>
+
+          <div class="precheck-bar" id="precheckBar">${staticHtml}</div>
+
+          <div class="toolbar">
+            <button id="aiReviewBtn" class="btn indigo" onclick="runAIReview('${l.id}')">🚀 Verify &amp; Approve with AI Reviewer</button>
+            <button class="btn ${isDone ? "emerald" : ""}" onclick="toggleComplete('${l.id}')">
+              ${isDone ? "✓ Lesson Marked Complete" : "Mark Lesson Complete"}
+            </button>
+          </div>
+
+          ${revHtml}
+
+          <!-- Inline Lesson Mentor -->
+          <div class="mentor-box">
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">🧠 Ask Lesson Mentor (Lesson ${esc(l.id)} Context)</div>
+            <div class="chat-log" id="mentorLog">
+              ${chats.length === 0
+                ? `<div class="chat-msg mentor">Stuck on Lesson ${esc(l.id)}? Paste an error or ask a question—I see your pasted code and won't spoil future lessons.</div>`
+                : chats.map(m => `<div class="chat-msg ${m.role}">${esc(m.text)}</div>`).join("")
+              }
+            </div>
+            <div style="display:flex;gap:8px;">
+              <input id="mentorInput" class="text-input" placeholder="Ask about a compiler error or SQL pattern..." onkeydown="if(event.key==='Enter') sendMentor('${l.id}')" />
+              <button id="mentorBtn" class="btn indigo" onclick="sendMentor('${l.id}')">Ask</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION D: CHECK UNDERSTANDING -->
+        <div class="card">
+          <div class="card-title"><span class="badge indigo">SECTION D</span> Check Understanding (Spiral &amp; Traps)</div>
+
+          <div class="quiz-q">
+            <div style="font-weight:700;font-size:13px;margin-bottom:6px;">1. Multiple Choice: ${esc(mc.q)}</div>
+            ${mc.opts.map((opt, i) => {
+              const sel = qState.mc === i;
+              let cls = "quiz-opt";
+              if (qState.checked) {
+                if (i === mc.correct) cls += " correct-opt";
+                else if (sel) cls += " wrong-opt";
+              }
+              return `
+                <label class="${cls}">
+                  <input type="radio" name="mc-${l.id}" ${sel ? "checked" : ""} onchange="setQuizMC('${l.id}', ${i})" />
+                  <span>${esc(opt)}</span>
+                </label>
+              `;
+            }).join("")}
+            ${qState.checked ? `<div class="quiz-exp"><strong>${qState.mc === mc.correct ? "✓ Correct!" : "✗ Review:"}</strong> ${esc(mc.exp)}</div>` : ""}
+          </div>
+
+          <div class="quiz-q">
+            <div style="font-weight:700;font-size:13px;margin-bottom:6px;">2. Select All That Apply: ${esc(sata.q)}</div>
+            ${sata.opts.map((opt, i) => {
+              const sel = (qState.sata || []).includes(i);
+              const isRight = sata.correct.includes(i);
+              let cls = "quiz-opt";
+              if (qState.checked) {
+                if (isRight) cls += " correct-opt";
+                else if (sel) cls += " wrong-opt";
+              }
+              return `
+                <label class="${cls}">
+                  <input type="checkbox" ${sel ? "checked" : ""} onchange="toggleQuizSATA('${l.id}', ${i}, this.checked)" />
+                  <span>${esc(opt)}</span>
+                </label>
+              `;
+            }).join("")}
+            ${qState.checked ? `<div class="quiz-exp"><strong>Explanation:</strong> ${esc(sata.exp)}</div>` : ""}
+          </div>
+
+          <button class="btn indigo" onclick="checkQuiz('${l.id}')">✓ Check Quiz</button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. EVENT BINDING & ACTIONS
+    // =========================================================================
+    function bindDynamicInputs(l) {
+      document.querySelectorAll(".blank-input").forEach(inp => {
+        inp.addEventListener("input", e => {
+          const key = e.target.getAttribute("data-bkey");
+          if (!state.blanks[l.id]) state.blanks[l.id] = {};
+          state.blanks[l.id][key] = e.target.value;
+          state.revealAnswers[l.id] = false;
+          saveState();
+        });
+      });
+
+      document.querySelectorAll("textarea[data-drill]").forEach(ta => {
+        ta.addEventListener("input", e => {
+          const i = e.target.getAttribute("data-drill");
+          if (!state.drills[l.id]) state.drills[l.id] = { text: {}, done: {} };
+          state.drills[l.id].text[i] = e.target.value;
+          saveState();
+        });
+      });
+
+      const oe = document.getElementById("openEndedInput");
+      if (oe) oe.addEventListener("input", e => { state.openEnded[l.id] = e.target.value; saveState(); });
+
+      const ic = document.getElementById("ideCodeInput");
+      const io = document.getElementById("ideOutputInput");
+      if (ic) ic.addEventListener("input", e => { state.ideCode[l.id] = e.target.value; saveState(); refreshPrechecks(l); });
+      if (io) io.addEventListener("input", e => { state.ideOutput[l.id] = e.target.value; saveState(); refreshPrechecks(l); });
+
+      const log = document.getElementById("mentorLog");
+      if (log) log.scrollTop = log.scrollHeight;
+    }
+
+    function refreshPrechecks(l) {
+      const bar = document.getElementById("precheckBar");
+      if (!bar) return;
+      const combined = (state.ideCode[l.id] || "") + "\n" + (state.ideOutput[l.id] || "");
+      const hasRace = /WARNING:\s*DATA RACE/i.test(state.ideOutput[l.id] || "");
+      bar.innerHTML = l.practice.ide.staticChecks.map(sc => {
+        const ok = sc.regex.test(combined);
+        return `<span class="pc-pill ${ok ? "ok" : "warn"}">${ok ? "✓" : "○"} ${esc(sc.label)}</span>`;
+      }).join("") + (hasRace ? `<span class="pc-pill err">🚨 DATA RACE DETECTED</span>` : "");
+    }
+
+    function selectLesson(id) {
+      state.activeLessonId = id;
+      state.activePage = 0;
+      saveState();
+      renderSidebar();
+      renderMain();
+      toggleSidebar(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function setPage(p) {
+      state.activePage = p;
+      saveState();
+      renderMain();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function toggleUnit(uid) {
+      state.collapsedUnits[uid] = !state.collapsedUnits[uid];
+      saveState();
+      renderSidebar();
+    }
+
+    function checkBlanks(id) {
+      state.blankChecked[id] = true;
+      state.revealAnswers[id] = false;
+      saveState();
+      renderMain();
+    }
+
+    function toggleHints(id) {
+      state.showHints[id] = !state.showHints[id];
+      saveState();
+      renderMain();
+    }
+
+    function toggleReveal(id) {
+      state.revealAnswers[id] = !state.revealAnswers[id];
+      saveState();
+      renderMain();
+    }
+
+    function clearBlanks(id) {
+      state.blanks[id] = {};
+      state.blankChecked[id] = false;
+      state.revealAnswers[id] = false;
+      saveState();
+      renderMain();
+      showToast("Blanks cleared");
+    }
+
+    function toggleDrillDone(id, i, val) {
+      if (!state.drills[id]) state.drills[id] = { text: {}, done: {} };
+      state.drills[id].done[i] = val;
+      saveState();
+    }
+
+    function toggleComplete(id) {
+      state.completed[id] = !state.completed[id];
+      saveState();
+      renderSidebar();
+      renderMain();
+      showToast(state.completed[id] ? `Lesson ${id} marked complete` : `Lesson ${id} unmarked`);
+    }
+
+    function setQuizMC(id, idx) {
+      if (!state.quiz[id]) state.quiz[id] = { mc: null, sata: [], checked: false };
+      state.quiz[id].mc = idx;
+      saveState();
+    }
+
+    function toggleQuizSATA(id, idx, checked) {
+      if (!state.quiz[id]) state.quiz[id] = { mc: null, sata: [], checked: false };
+      const arr = new Set(state.quiz[id].sata || []);
+      if (checked) arr.add(idx); else arr.delete(idx);
+      state.quiz[id].sata = Array.from(arr);
+      saveState();
+    }
+
+    function checkQuiz(id) {
+      if (!state.quiz[id]) state.quiz[id] = { mc: null, sata: [], checked: false };
+      state.quiz[id].checked = true;
+      saveState();
+      renderMain();
+    }
+
+    // --- AI REVIEWER & MENTOR ---
+    async function runAIReview(id) {
+      const l = getLesson(id);
+      const code = (state.ideCode[id] || "").trim();
+      const out = (state.ideOutput[id] || "").trim();
+      if (!code || !out) {
+        showToast("Paste both your IDE code and terminal output first");
+        return;
+      }
+
+      const btn = document.getElementById("aiReviewBtn");
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> Reviewing...`;
+
+      const sys = `You are a candid Senior Go + pgx/v5 + PostgreSQL 17 reviewer for Lesson ${l.id}: "${l.title}".
+Acceptance criteria:
+${l.practice.ide.criteria.map((c, i) => `${i + 1}. ${c}`).join("\n")}
+If output contains "WARNING: DATA RACE" or test failures, return "CHANGES_REQUESTED".
+Return ONLY JSON:
+{
+  "status": "APPROVED" | "CHANGES_REQUESTED",
+  "summary": "2-sentence direct review",
+  "passed_checks": ["string"],
+  "issues": ["actionable fix if any"],
+  "interview_question": "1 sharp follow-up question on this lesson"
+}`;
+      const prompt = `--- CODE ---\n${code}\n\n--- OUTPUT ---\n${out}`;
+
+      try {
+        const res = await callGemini(sys, prompt, true);
+        state.reviews[id] = res;
+        if (res.status === "APPROVED") {
+          state.completed[id] = true;
+          showToast(`Lesson ${id} APPROVED!`);
+        } else {
+          showToast(`Changes requested on Lesson ${id}`);
+        }
+        saveState();
+        renderSidebar();
+        renderMain();
+      } catch (e) {
+        showToast("AI reviewer unavailable — use Mark Lesson Complete if offline");
+        btn.disabled = false;
+        btn.innerHTML = `🚀 Verify &amp; Approve with AI Reviewer`;
+      }
+    }
+
+    async function sendMentor(id) {
+      const inp = document.getElementById("mentorInput");
+      const msg = (inp.value || "").trim();
+      if (!msg) return;
+      const l = getLesson(id);
+      if (!state.mentorChats[id]) state.mentorChats[id] = [];
+      state.mentorChats[id].push({ role: "user", text: msg });
+      inp.value = "";
+      saveState();
+      renderMain();
+
+      const btn = document.getElementById("mentorBtn");
+      if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>`; }
+
+      const sys = `You are a concise, practical Senior Go + pgx/v5 mentor helping with Lesson ${l.id}: "${l.title}" (${l.target}). Do not spoil future lessons.`;
+      const history = state.mentorChats[id].slice(-6).map(m => `${m.role.toUpperCase()}: ${m.text}`).join("\n");
+      const prompt = `Pasted code:\n${(state.ideCode[id] || "(none)").slice(0, 2500)}\n\nChat:\n${history}`;
+
+      try {
+        const reply = await callGemini(sys, prompt, false);
+        state.mentorChats[id].push({ role: "mentor", text: reply });
+      } catch (e) {
+        state.mentorChats[id].push({ role: "mentor", text: "Unable to reach Gemini API right now. Please try again shortly." });
+      }
+      saveState();
+      renderMain();
+    }
+
+    // --- BACKUP & RESET ---
+    function toggleSidebar(open) {
+      document.getElementById("sidebar").classList.toggle("open", open);
+      document.getElementById("sidebarBackdrop").classList.toggle("open", open);
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `go-pgx-workbook-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Backup exported");
+    }
+
+    function importBackup(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        try {
+          state = Object.assign(state, JSON.parse(ev.target.result));
+          saveState();
+          renderSidebar();
+          renderMain();
+          showToast("Backup imported");
+        } catch (err) { showToast("Invalid JSON file"); }
+      };
+      r.readAsText(f);
+      e.target.value = "";
+    }
+
+    function openResetModal() { document.getElementById("resetModal").classList.add("open"); }
+    function closeResetModal() { document.getElementById("resetModal").classList.remove("open"); }
+    function confirmResetLesson() {
+      const id = state.activeLessonId;
+      delete state.completed[id];
+      delete state.blanks[id];
+      delete state.blankChecked[id];
+      delete state.showHints[id];
+      delete state.revealAnswers[id];
+      delete state.drills[id];
+      delete state.openEnded[id];
+      delete state.ideCode[id];
+      delete state.ideOutput[id];
+      delete state.reviews[id];
+      delete state.mentorChats[id];
+      delete state.quiz[id];
+      saveState();
+      closeResetModal();
+      renderSidebar();
+      renderMain();
+      showToast(`Lesson ${id} reset`);
+    }
+
+    // Keyboard shortcuts 1-3 for Pages
+    document.addEventListener("keydown", e => {
+      if (["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+      if (e.key === "1") setPage(0);
+      else if (e.key === "2") setPage(1);
+      else if (e.key === "3") setPage(2);
+    });
+
+    loadState();
+    renderSidebar();
+    renderMain();
+  </script>
+</body>
+</html>
