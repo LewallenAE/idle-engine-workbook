@@ -424,7 +424,7 @@
         <div class="progress-card">
           <div class="progress-meta">
             <span>LESSONS COMPLETED</span>
-            <span id="progressText">0 / 12</span>
+            <span id="progressText">0 / 13</span>
           </div>
           <div class="progress-track">
             <div id="progressFill" class="progress-fill"></div>
@@ -448,7 +448,7 @@
       <header class="mobile-bar">
         <button class="menu-toggle" onclick="toggleSidebar(true)">☰ Lessons</button>
         <span style="font-family:var(--font-mono);font-size:12px;color:#34d399;font-weight:700;">Go &amp; pgx/v5 Workbook</span>
-        <span id="mobileProg" style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">0/12</span>
+        <span id="mobileProg" style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">0/13</span>
       </header>
       <main id="mainContent" class="main-content"></main>
     </div>
@@ -470,9 +470,10 @@
 
   <script>
     // =========================================================================
-    // 1. COMPLETE 12-LESSON CURRICULUM (4 UNITS)
+    // 1. COMPLETE 13-LESSON CURRICULUM (5 UNITS: UNIT 0 + UNITS 1-4)
     // =========================================================================
     const UNITS = [
+      { id: "U0", title: "Unit 0: Project Scaffolding & Go Wiring", lessons: ["0.1"] },
       { id: "U1", title: "Unit 1: pgx/v5 Pool & Single-Row Queries", lessons: ["1.1", "1.2", "1.3"] },
       { id: "U2", title: "Unit 2: Multi-Row Queries, Structs & Batching", lessons: ["2.1", "2.2", "2.3"] },
       { id: "U3", title: "Unit 3: Transactions, Locking & Concurrency", lessons: ["3.1", "3.2", "3.3"] },
@@ -480,6 +481,107 @@
     ];
 
     const LESSONS = [
+      // ===================== UNIT 0 =====================
+      {
+        id: "0.1", unit: "UNIT 0", title: "Project Layout, Packages & Wiring main.go",
+        target: "Understand how go.mod sets import paths, why one folder equals one package, why Go names the persistence layer 'store', how capitalization exports symbols, and how cmd/api/main.go wires everything together.",
+        learn: {
+          context: "A small inventory service (shop-api) needs to separate its SQL database code from its HTTP server. Instead of dumping everything into main.go, it creates internal/store/items.go and imports it cleanly into cmd/api/main.go.",
+          steps: [
+            {
+              heading: "Initialize go.mod to define the root import path",
+              code: `mkdir -p shop-api/{cmd/api,internal/store}\ncd shop-api\ngo mod init shop-api`,
+              why: "Every local import in Go starts with the module name in go.mod (e.g., \"shop-api/internal/store\"). Go never uses relative imports like \"./internal/store\"."
+            },
+            {
+              heading: "Create internal/store/items.go (One folder = one package)",
+              code: `package store\n\nimport (\n\t"context"\n\t"github.com/jackc/pgx/v5/pgxpool"\n)\n\ntype ItemStore struct {\n\tpool *pgxpool.Pool\n}\n\nfunc NewItemStore(pool *pgxpool.Pool) *ItemStore {\n\treturn &ItemStore{pool: pool}\n}`,
+              why: "Every .go file in internal/store/ declares package store. Go calls the DB layer 'store' instead of Java's 'Repository' or 'DAO' to keep package names short and idiomatic. Placing it under internal/ tells the Go compiler that external modules cannot import it."
+            },
+            {
+              heading: "Capitalization = Public (Exported) vs Private",
+              code: `// Capital C -> exported, callable from cmd/api/main.go\nfunc (s *ItemStore) Create(ctx context.Context, name string) (int64, error) {\n\treturn s.insertRow(ctx, name)\n}\n\n// Lowercase i -> private to package store only\nfunc (s *ItemStore) insertRow(ctx context.Context, name string) (int64, error) {\n\tvar id int64\n\terr := s.pool.QueryRow(ctx, "INSERT INTO items (name) VALUES ($1) RETURNING id", name).Scan(&id)\n\treturn id, err\n}`,
+              why: "Go has no public/private keywords. Any type, struct field, or function starting with a Capital letter is exported; lowercase stays private to its package."
+            },
+            {
+              heading: "Import internal/store in cmd/api/main.go and run the package",
+              code: `package main\n\nimport (\n\t"log"\n\t"shop-api/internal/store"\n)\n\nfunc main() {\n\titems := store.NewItemStore(pool)\n\tlog.Println("wired store:", items)\n}\n// Run from repo root:\n// go run ./cmd/api`,
+              why: "Always run 'go run ./cmd/api' from the repo root (passing the directory, not a single file) so Go compiles all files in package main and resolves go.mod imports automatically."
+            }
+          ],
+          fullCode: `// File: internal/store/items.go\npackage store\n\nimport (\n\t"context"\n\t"github.com/jackc/pgx/v5/pgxpool"\n)\n\ntype ItemStore struct { pool *pgxpool.Pool }\n\nfunc NewItemStore(pool *pgxpool.Pool) *ItemStore {\n\treturn &ItemStore{pool: pool}\n}\n\nfunc (s *ItemStore) Create(ctx context.Context, name string) (int64, error) {\n\tvar id int64\n\terr := s.pool.QueryRow(ctx, "INSERT INTO items (name) VALUES ($1) RETURNING id", name).Scan(&id)\n\treturn id, err\n}\n\n// File: cmd/api/main.go\npackage main\n\nimport (\n\t"shop-api/internal/store"\n)\n\nfunc main() {\n\t_ = store.NewItemStore(nil)\n}`
+        },
+        doCode: {
+          scenario: "Bootstrap idle-engine's folder layout, create internal/store/players.go, and wire it into cmd/api/main.go.",
+          steps: [
+            {
+              prompt: "Declare the package and exported PlayerStore constructor inside internal/store/players.go.",
+              template: `package {{0}}\n\ntype {{1}} struct {\n\tpool *pgxpool.Pool\n}\n\nfunc {{2}}(pool *pgxpool.Pool) *PlayerStore {\n\treturn &PlayerStore{pool: pool}\n}`,
+              blanks: [
+                { answers: ["store"], hint: "Matches the folder name internal/store" },
+                { answers: ["PlayerStore"], hint: "Capitalized (exported) struct name" },
+                { answers: ["NewPlayerStore"], hint: "Idiomatic Go constructor name" }
+              ]
+            },
+            {
+              prompt: "Import your internal packages inside cmd/api/main.go using the go.mod module name (idle-engine).",
+              template: `package {{0}}\n\nimport (\n\t"{{1}}/internal/db"\n\t"{{2}}/internal/store"\n)\n\nfunc main() {\n\tplayers := store.NewPlayerStore(pool)\n\t_ = players\n}`,
+              blanks: [
+                { answers: ["main"], hint: "Executable entrypoints always use package main" },
+                { answers: ["idle-engine"], hint: "Module name from go.mod" },
+                { answers: ["idle-engine"], hint: "Module name from go.mod" }
+              ]
+            }
+          ]
+        },
+        practice: {
+          drills: [
+            { q: "Fix the bug: cmd/api/main.go calls players.create(ctx, \"hero1\") and fails to compile with 'players.create undefined'.", sol: "Rename func (s *PlayerStore) create(...) to Create(...) with a capital C so it is exported from package store." },
+            { q: "Fix the import in cmd/api/main.go: import \"../../internal/store\" fails in Go modules.", sol: "Replace with the full module path: import \"idle-engine/internal/store\"" },
+            { q: "Why do Go repos put cmd/api/main.go inside cmd/api/ instead of the root directory?", sol: "Putting binaries under cmd/<name>/ lets one repo cleanly host multiple executables (e.g., cmd/api, cmd/seed, cmd/loadgen) that all share the same internal/ packages." }
+          ],
+          openEnded: {
+            q: "Why separate SQL queries into internal/store/players.go instead of writing pool.QueryRow directly inside HTTP handlers in cmd/api/main.go?",
+            model: "Separating SQL into internal/store keeps HTTP handlers focused on parsing requests and status codes, lets you test database logic and concurrency locks directly without HTTP boilerplate, and allows background workers (cmd/worker) to reuse the exact same store methods."
+          },
+          ide: {
+            file: "go.mod, internal/store/players.go & cmd/api/main.go",
+            task: "Run go mod init idle-engine, create internal/store/players.go with NewPlayerStore + Create, import it in cmd/api/main.go, and run go run ./cmd/api.",
+            cmd: "go mod init idle-engine && go run ./cmd/api",
+            criteria: ["Uses package store in internal/store/", "Exports PlayerStore and NewPlayerStore (capitalized)", "Imports \"idle-engine/internal/store\" in cmd/api/main.go", "Runs via go run ./cmd/api from repo root"],
+            staticChecks: [
+              { label: "Declares package store", regex: /package\s+store/ },
+              { label: "Exports NewPlayerStore", regex: /func\s+NewPlayerStore/ },
+              { label: "Uses module import path", regex: /idle-engine\/internal\/store/ }
+            ]
+          },
+          quiz: {
+            mc: {
+              q: "How do you make a function in internal/store callable from cmd/api/main.go?",
+              opts: [
+                "Add the 'public' keyword before func.",
+                "Start the function name with an uppercase letter.",
+                "Export it in go.mod.",
+                "Put it in a file named export.go."
+              ],
+              correct: 1,
+              exp: "Go uses capitalization for visibility: uppercase identifiers are exported (public), lowercase identifiers are package-private."
+            },
+            sata: {
+              q: "Select ALL true statements about Go project layout & packages:",
+              opts: [
+                "Local imports start with the module name defined in go.mod.",
+                "Code inside internal/ cannot be imported by outside Go modules.",
+                "One folder corresponds to one Go package.",
+                "You should use relative imports like \"../internal/store\" in Go modules."
+              ],
+              correct: [0, 1, 2],
+              exp: "Go modules prohibit relative local imports; always use \"<module-name>/<folder-path>\"."
+            }
+          }
+        }
+      },
+
       // ===================== UNIT 1 =====================
       {
         id: "1.1", unit: "UNIT 1", title: "Pool Config, Context Timeouts & Ping",
@@ -1598,7 +1700,7 @@
     // =========================================================================
     const STORAGE_KEY = "go_pgx_hmh_workbook_v1";
     let state = {
-      activeLessonId: "1.1",
+      activeLessonId: "0.1",
       activePage: 0, // 0=Step It Out, 1=Do the Code, 2=More Practice
       collapsedUnits: {},
       completed: {},     // { "1.1": true }
